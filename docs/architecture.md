@@ -71,6 +71,10 @@ CTest verifica parser, catalogo, PNG, blocchi Kitty e CLI. Il test PTY copre la 
 
 La dashboard è stata visualizzata in Kitty 0.32.2 e in Kitilix 0.51.0 su Linux Mint 22.3, dentro una sessione Xvfb isolata. In Kitty è stata provata anche una sessione OpenSSH su loopback con PTY. In tutti e tre i casi sono stati verificati il rendering dei due temi e l'uscita con F10, con le variabili del display rimosse dal processo KittyUI.
 
+## Pubblicazione delle release
+
+Il workflow di `main` compila e testa x86-64 e ARM64 partendo dal tag e carica gli eseguibili in una bozza. Scarica i binari della bozza e crea `SHA256SUMS` con `# KittyUI <tag>` come prima riga, seguita dalle due voci SHA-256. Firma il file in locale con `ssh-keygen -Y sign -f "$signing_key" -n kittyui-release SHA256SUMS`. Dopo aver verificato la firma con la [chiave pubblica](../keys/kittyui-release.pub) e gli hash dei due eseguibili, carica `SHA256SUMS` e `SHA256SUMS.sig` nella bozza e pubblicala. La chiave privata resta fuori dal repository e da GitHub Actions.
+
 ## Fasi successive
 
 Tabelle, grafici a più serie e a torta, immagini, altri widget, F1–F3, `--watch`, parsing incrementale, `--stream`, integrazioni Ollama e API, catalogo estensibile e installazione dell'API C++ pubblica. Il prototipo condivide già il nucleo con i test tramite una libreria CMake interna.

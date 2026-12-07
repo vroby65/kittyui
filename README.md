@@ -6,19 +6,21 @@ KittyUI interpreta documenti OpenUI Lang e li disegna in un terminale compatibil
 
 ## Installazione rapida
 
-Le [release](https://github.com/vroby65/kittyui/releases/latest) contengono i binari Linux per x86-64 e ARM64. Servono glibc 2.35 o successiva, il runtime C++ e le librerie Cairo e Pango. Su Mint, Debian e Ubuntu puoi installare così le dipendenze.
+La [release v0.1.1](https://github.com/vroby65/kittyui/releases/tag/v0.1.1) contiene i binari Linux per x86-64 e ARM64. Servono glibc 2.35 o successiva, il runtime C++ e le librerie Cairo e Pango. Su Mint, Debian e Ubuntu puoi installare così le dipendenze.
 
 ```bash
-sudo apt install curl libstdc++6 libcairo2 libpango-1.0-0 libpangocairo-1.0-0 fonts-dejavu-core
+sudo apt install curl openssh-client libstdc++6 libcairo2 libpango-1.0-0 libpangocairo-1.0-0 fonts-dejavu-core
 ```
 
-Scarica e avvia l'installer. Seleziona il binario per la tua architettura e lo copia in `~/.local/bin/kittyui`.
+L'installer scarica la versione v0.1.1, verifica la firma del manifest e lo SHA-256 dell'eseguibile, quindi lo installa in `~/.local/bin/kittyui`.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/vroby65/kittyui/italiano/scripts/install-binary.sh -o kittyui-install.sh
+curl -fsSL https://raw.githubusercontent.com/vroby65/kittyui/faf521aa3da95dd78893ee577cde7220958f7dc6/scripts/install-binary.sh -o kittyui-install.sh
 sh kittyui-install.sh
 "$HOME/.local/bin/kittyui" --help
 ```
+
+La [chiave pubblica della release](keys/kittyui-release.pub) ha impronta OpenSSH `SHA256:SU3I5fiVb2ksD6dlT+UqkEQRfcPJYwAGa4eocbwVCUU`.
 
 Questi comandi usano il binario installato per aprire gli esempi italiani.
 
