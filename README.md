@@ -6,7 +6,7 @@ KittyUI interpreta documenti OpenUI Lang e li disegna in un terminale compatibil
 
 ## Installazione rapida
 
-Le [release](https://github.com/vroby65/kittyui/releases/latest) contengono i binari Linux per x86-64 e ARM64. Servono glibc 2.35 o successiva, il runtime C++ e le librerie Cairo e Pango. Su Mint, Debian e Ubuntu puoi installare le dipendenze con:
+Le [release](https://github.com/vroby65/kittyui/releases/latest) contengono i binari Linux per x86-64 e ARM64. Servono glibc 2.35 o successiva, il runtime C++ e le librerie Cairo e Pango. Su Mint, Debian e Ubuntu puoi installare così le dipendenze.
 
 ```bash
 sudo apt install curl libstdc++6 libcairo2 libpango-1.0-0 libpangocairo-1.0-0 fonts-dejavu-core
@@ -20,7 +20,7 @@ sh kittyui-install.sh
 "$HOME/.local/bin/kittyui" --help
 ```
 
-Per provare gli esempi italiani con il binario installato:
+Questi comandi usano il binario installato per aprire gli esempi italiani.
 
 ```bash
 git clone --branch italiano https://github.com/vroby65/kittyui.git
@@ -92,7 +92,7 @@ Da un'altra cartella puoi usare il percorso completo dello script, per esempio `
 
 `carico.sh` disegna un grafico a barre con i valori del carico medio a 1, 5 e 15 minuti. `carico-linee.sh` campiona la percentuale di utilizzo della CPU una volta al secondo e apre il grafico dopo circa sei secondi. `pulsante.sh` mostra un esempio minimo di pulsante. In Kitty e Kitilix puoi chiudere queste schermate cliccando **Esci** oppure premendo Tab e Invio.
 
-`calcolatrice.sh` apre una calcolatrice in Kitty e Kitilix. Puoi usare il mouse o digitare numeri, operatori e `=`. Il separatore decimale da tastiera può essere il punto o la virgola. Premi **C** per azzerare e **Esci** o F10 per chiudere.
+`calcolatrice.sh` apre una calcolatrice in Kitty e Kitilix. Puoi usare il mouse o digitare numeri, operatori e `=`. Il separatore decimale da tastiera può essere il punto o la virgola. Premi **C** per azzerare e **F10** per chiudere.
 
 Se colleghi stdout a una pipe o a un file, lo script emette il sorgente OpenUI.
 
