@@ -5,7 +5,7 @@ output='cat'
 if [[ -t 1 ]]; then
     output="$(dirname -- "$0")/../../build/kittyui"
     [[ -x "$output" ]] || output=kittyui
-    printf 'Raccolgo 6 campioni della CPU, uno al secondo…\n' >&2
+    printf 'Collecting six CPU samples, one per second…\n' >&2
 fi
 
 read_cpu() {
@@ -38,8 +38,8 @@ done
 IFS=,
 "$output" <<OPENUI
 root = Card([
-  CardHeader("Utilizzo della CPU nel tempo", "Percentuale su tutti i core · scala automatica"),
+  CardHeader("CPU usage over time", "Percentage across all cores · automatic scale"),
   LineChart([${labels[*]}], [Series("CPU (%)", [${samples[*]}])]),
-  Button("Esci", @Exit())
+  Button("Exit", @Exit())
 ])
 OPENUI

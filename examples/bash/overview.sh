@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Mostra la scheda su un terminale. Su una pipe o un file emette OpenUI.
+# Render in a terminal and emit OpenUI when stdout is redirected.
 output='cat'
 if [[ -t 1 ]]; then
     output="$(dirname -- "$0")/../../build/kittyui"
@@ -25,20 +25,20 @@ ram=$(LC_ALL=C awk '
     }
 ' /proc/meminfo)
 IFS='|' read -r ram_available ram_used ram_total ram_percent <<< "$ram"
-snapshot=$(date '+%H:%M:%S|%d/%m/%Y · UTC%z')
+snapshot=$(date '+%H:%M:%S|%Y-%m-%d · UTC%z')
 IFS='|' read -r time day <<< "$snapshot"
 read -r uptime _ < /proc/uptime
 read -r load1 load5 load15 _ < /proc/loadavg
 seconds=${uptime%%.*}
-printf -v elapsed '%d g · %02d h %02d min' \
+printf -v elapsed '%d d · %02d h %02d min' \
     "$((seconds / 86400))" "$((seconds / 3600 % 24))" "$((seconds / 60 % 60))"
 
 "$output" <<OPENUI
 root = Stack([title, tiles], "column", "l")
-title = Card([CardHeader("Panoramica di sistema", "Istantanea di disco, memoria, ora e carico")])
+title = Card([CardHeader("System overview", "Disk, memory, clock, and load at a glance")])
 tiles = Stack([disk, ram, clock, system], "row", "m", "stretch", "start", true)
-disk = Card([CardHeader("Spazio su disco", "$label"), TextContent("$disk_available GiB liberi", "large-heavy"), TextContent("$disk_total GiB totali · $disk_percent occupato")])
-ram = Card([CardHeader("Memoria RAM"), TextContent("$ram_available GiB disponibili", "large-heavy"), TextContent("$ram_used / $ram_total GiB in uso · $ram_percent%")])
-clock = Card([CardHeader("Orologio"), TextContent("$time", "large-heavy"), TextContent("$day")])
-system = Card([CardHeader("Sistema", "Tempo dall’avvio e carico medio"), TextContent("$elapsed", "large-heavy"), TextContent("1 min: $load1 · 5 min: $load5 · 15 min: $load15")])
+disk = Card([CardHeader("Disk space", "$label"), TextContent("$disk_available GiB free", "large-heavy"), TextContent("$disk_total GiB total · $disk_percent used")])
+ram = Card([CardHeader("Memory"), TextContent("$ram_available GiB available", "large-heavy"), TextContent("$ram_used / $ram_total GiB used · $ram_percent%")])
+clock = Card([CardHeader("Clock"), TextContent("$time", "large-heavy"), TextContent("$day")])
+system = Card([CardHeader("System", "Uptime and load average"), TextContent("$elapsed", "large-heavy"), TextContent("1 min: $load1 · 5 min: $load5 · 15 min: $load15")])
 OPENUI

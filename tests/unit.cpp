@@ -33,7 +33,7 @@ root = $ready
   ? screen
   : TextContent("Loading")
 $ready = true
-screen = Stack([Card([CardHeader('Démo', "Caff\u00e8"), metric]), Text("text" "Pronto"), title], "row", "s")
+screen = Stack([Card([CardHeader('Demo', "Caf\u00e9"), metric]), Text("text" "Ready"), title], "row", "s")
 title = Heading("Old")
 metric = TextContent("" + @Sum(values), "large-heavy")
 values = [1 2 3,]
@@ -41,9 +41,9 @@ title = Heading("New // #")
 )oui");
     const auto& root = parsed.root;
     require(root.horizontal && root.children.size() == 3, "stack direction and array");
-    require(root.children[0].children[0].children[1].text == "Caffè", "nested subtitle and Unicode");
+    require(root.children[0].children[0].children[1].text == "Café", "nested subtitle and Unicode");
     require(root.children[0].children[1].text == "6", "built-in and expression evaluation");
-    require(root.children[1].text == "Pronto", "official Text argument order");
+    require(root.children[1].text == "Ready", "official Text argument order");
     require(root.children[2].text == "New // #", "last definition and comments inside strings");
     require(parse("intro\n```openui-lang\nroot = TextContent(\"ok\")\n```\n").root.text == "ok",
             "OpenUI fence");
@@ -79,25 +79,25 @@ details = TextContent("left
     invalid("only = Card([])", "root");
     invalid("root = Stack([], \"diagonal\")", "direction");
 
-    const auto chart = parse("root = BarChart([\"1 minuto\", \"5 minuti\", \"15 minuti\"], "
-                             "[Series(\"Carico\", [1.25, 0.80, 0.25])])").root;
+    const auto chart = parse("root = BarChart([\"1 minute\", \"5 minutes\", \"15 minutes\"], "
+                             "[Series(\"Load\", [1.25, 0.80, 0.25])])").root;
     require(chart.points.size() == 3 && chart.points[0].value == 1.25, "BarChart load series");
     require(render(chart, 320, 260, 0, false).image.png.size() > 900, "Cairo bar chart");
-    invalid("root = BarChart([\"1 minuto\"], [Series(\"Carico\", [\"bad\"])])", "number");
+    invalid("root = BarChart([\"1 minute\"], [Series(\"Load\", [\"bad\"])])", "number");
     const auto line = parse("root = LineChart([\"1 s\", \"2 s\", \"3 s\"], [Series(\"CPU\", [4, 0, 3])])").root;
     require(line.kind == Kind::LineChart && line.points[1].value == 0, "LineChart retains zero-valued points");
     auto bars = line;
     bars.kind = Kind::BarChart;
     require(render(line, 320, 260, 0, false).image.png != render(bars, 320, 260, 0, false).image.png,
             "Cairo line chart uses a distinct curve");
-    const auto button = parse("root = Button(\"Esci\", @Exit())").root;
+    const auto button = parse("root = Button(\"Exit\", @Exit())").root;
     const auto buttonFrame = render(button, 720, 432, 0, false);
     require(buttonFrame.buttons.size() == 1 && buttonFrame.buttons[0].rect.width > 0,
             "actionable button hit box");
     require(render(button, 720, 432, 0, false, 0).image.png != buttonFrame.image.png,
             "button focus is visible");
-    invalid("root = Button(\"Esci\", @Exit(\"shell\"))", "@Exit");
-    invalid("root = Button(\"Esci\", \"shell\")", "action");
+    invalid("root = Button(\"Exit\", @Exit(\"shell\"))", "@Exit");
+    invalid("root = Button(\"Exit\", \"shell\")", "action");
     const auto calculatorFrame = render(parse("root = Calculator()").root, 720, 504, 0, false);
     require(calculatorFrame.buttons.size() == 18, "calculator keypad and exit");
     invalid("root = Calculator(1)", "too many arguments");
@@ -107,7 +107,7 @@ details = TextContent("left
     for (const char key : std::string_view("/5+3-1=")) calculator.press(key);
     require(calculator.display() == "7", "chained operators");
     for (const char key : std::string_view("/0=")) calculator.press(key);
-    require(calculator.display() == "Errore", "division by zero");
+    require(calculator.display() == "Error", "division by zero");
     calculator.press('C');
     require(calculator.display() == "0", "clear calculator");
 

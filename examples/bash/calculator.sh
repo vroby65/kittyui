@@ -8,9 +8,5 @@ if [[ -t 1 ]]; then
 fi
 
 "$output" <<'OPENUI'
-root = Card([
-  CardHeader("Uscita interattiva"),
-  TextContent("In Kitty o Kitilix, clicca su Esci oppure premi Tab e poi Invio."),
-  Button("Esci", @Exit())
-])
+root = Stack([CardHeader("Calculator"), Calculator()], "column", "s", "center")
 OPENUI

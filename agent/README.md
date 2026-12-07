@@ -1,10 +1,11 @@
-# Manutenzione di KittyUI
+# Maintaining KittyUI
 
-KittyUI è un renderer OpenUI Lang C++20 per terminali Kitty. La compilazione richiede CMake, pkg-config, Cairo e Pango. Le istruzioni per l'utente si trovano nel [README](../README.md) e i confini del prototipo in [docs/architecture.md](../docs/architecture.md).
+KittyUI is a C++20 OpenUI Lang renderer for Kitty-compatible terminals. It builds with CMake, pkg-config, Cairo and Pango. See the [README](../README.md) for user commands and the [architecture notes](../docs/architecture.md) for compatibility limits.
 
-- La CLI in `src/main.cpp` legge il documento da file o stdin. `src/events/terminal.cpp` usa il terminale di controllo per l'input interattivo e le sequenze terminali. Conservare questa separazione e il ripristino di termios.
-- La grammatica e la valutazione statica sono in `src/parser/`. Le firme e la costruzione dei componenti sono in `src/components/`. Il documento è dati e i suoi valori non devono avviare processi o attività di rete.
-- Il layout è in `src/layout/` e la composizione Cairo/Pango in `src/graphics/`. Il codice di presentazione Kitty e ANSI è in `src/backends/`. Il protocollo Kitty deve restare un trasporto diretto in memoria.
-- `tests/unit.cpp` verifica parser, catalogo, rendering e pacchetti Kitty. `tests/cli.py` verifica la CLI e gli scambi su PTY, inclusi stdin separato, ridimensionamento e recupero dello stato del terminale.
+- `src/main.cpp` reads the initial document from a file or stdin. `src/events/terminal.cpp` uses the controlling terminal for input and graphics. Keep these channels separate from the optional host session socket and preserve terminal restoration.
+- Grammar and static evaluation live in `src/parser/`. Positional signatures and widgets live in `src/components/`. OpenUI documents are data. They cannot start processes or open network connections.
+- Layout lives in `src/layout/`, Cairo/Pango drawing in `src/graphics/`, and Kitty and ANSI presentation in `src/backends/`. Kitty output uses direct in-memory transfers.
+- `tests/unit.cpp` checks the parser, components, rendering and Kitty packets. `tests/cli.py` checks CLI and PTY behavior, including separate input, resizing, clicks, host events and terminal cleanup.
+- GitHub Actions builds and tests the source from version tags and publishes raw Linux binaries with matching names used by `scripts/install-binary.sh`.
 
-Compilare con `./scripts/build.sh`, eseguire `cmake --build build --target test` e, per variazioni che interessano la presentazione, aprire `./build/kittyui examples/dashboard.oui` in Kitty e Kitilix. Una modifica alle firme, alla CLI, ai comandi o al trasporto deve aggiornare l'esempio o i test pertinenti e riallineare la documentazione.
+Build with `./scripts/build.sh` and run `ctest --test-dir build --output-on-failure`. For terminal changes, open `./build/kittyui examples/dashboard.oui` in Kitty and Kitilix. Update the examples, tests and documentation when changing component signatures, CLI behavior or transport.

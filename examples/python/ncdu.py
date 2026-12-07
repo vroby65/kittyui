@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Esplora l'uso del disco in una mappa interattiva di KittyUI."""
+"""Explore disk usage in an interactive KittyUI treemap."""
 
 import argparse
 import json
@@ -103,24 +103,24 @@ def page(root: Path, trail: list[tuple[Entry, int]], skipped: int) -> tuple[str,
     entries = directory.children
     count = len(entries)
     pages = max(1, (count + PAGE_SIZE - 1) // PAGE_SIZE)
-    summary = f"{size_label(directory.size)} allocati · {count} elementi · pagina {index + 1}/{pages}"
+    summary = f"{size_label(directory.size)} allocated · {count} entries · page {index + 1}/{pages}"
     if skipped:
-        summary += f" · {skipped} saltati nella scansione"
+        summary += f" · {skipped} skipped during the scan"
 
     actions = {}
     controls = []
     if len(trail) > 1:
-        controls.append('Button("↑ Su", @Emit(0))')
+        controls.append('Button("↑ Up", @Emit(0))')
         actions[0] = ("up", None)
     if index > 0:
-        controls.append('Button("‹ Precedente", @Emit(1))')
+        controls.append('Button("‹ Previous", @Emit(1))')
         actions[1] = ("page", index - 1)
     if index + 1 < pages:
-        controls.append('Button("Successiva ›", @Emit(2))')
+        controls.append('Button("Next ›", @Emit(2))')
         actions[2] = ("page", index + 1)
-    controls.append('Button("Esci", @Exit())')
+    controls.append('Button("Exit", @Exit())')
 
-    children = [f'CardHeader("Spazio su disco", {quote(str(location))})',
+    children = [f'CardHeader("Disk space", {quote(str(location))})',
                 f'TextContent({quote(summary)}, "small")', f'Row([{", ".join(controls)}], "s")']
     tiles = []
     start = index * PAGE_SIZE
@@ -131,7 +131,7 @@ def page(root: Path, trail: list[tuple[Entry, int]], skipped: int) -> tuple[str,
             action = f", @Emit({event_id})"
         name = f"{entry.name}/" if entry.children is not None else entry.name
         tiles.append(f"Tile({quote(name)}, {max(1, entry.size)}, {quote(size_label(entry.size))}{action})")
-    children.append(f'Treemap([{", ".join(tiles)}])' if tiles else 'TextContent("Cartella vuota")')
+    children.append(f'Treemap([{", ".join(tiles)}])' if tiles else 'TextContent("Empty directory")')
     return f'root = Stack([{", ".join(children)}], "column", "s")', actions
 
 
@@ -171,15 +171,15 @@ def show(renderer: str, root: Path, tree: Entry, skipped: int) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Mappa di utilizzo del disco per Kitty e Kitilix")
-    parser.add_argument("directory", nargs="?", type=Path, default=Path.cwd(), help="cartella da analizzare")
+    parser = argparse.ArgumentParser(description="Disk usage map for Kitty and Kitilix")
+    parser.add_argument("directory", nargs="?", type=Path, default=Path.cwd(), help="directory to scan")
     args = parser.parse_args()
     binary = Path(__file__).resolve().parents[2] / "build" / "kittyui"
     renderer = str(binary) if os.access(binary, os.X_OK) else "kittyui"
     try:
         root = args.directory.expanduser().resolve(strict=True)
         if sys.stdout.isatty():
-            print(f"Analisi di {label(str(root))}…", file=sys.stderr, flush=True)
+            print(f"Scanning {label(str(root))}…", file=sys.stderr, flush=True)
         tree, skipped = scan(root)
         return show(renderer, root, tree, skipped)
     except KeyboardInterrupt:

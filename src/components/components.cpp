@@ -157,7 +157,7 @@ Component calculator() {
             if (key == '/') label = "÷";
             if (key == '*') label = "×";
             if (key == '-') label = "−";
-            if (key == 'q') label = "Esci";
+            if (key == 'q') label = "Exit";
             auto button = text(std::move(label), 16, true);
             button.kind = Kind::Button;
             if (key == 'q') {

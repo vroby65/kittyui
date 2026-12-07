@@ -1,138 +1,106 @@
 # KittyUI
 
-[English](https://github.com/vroby65/kittyui) · Italiano
+English · [Italiano](https://github.com/vroby65/kittyui/tree/italiano)
 
-KittyUI interpreta documenti OpenUI Lang e li disegna in un terminale compatibile con il protocollo grafico Kitty. Il prototipo statico usa C++20, Cairo e Pango. Supporta Kitty, Kitilix e una vista testuale ANSI, anche su un host senza sessione grafica.
+KittyUI renders OpenUI Lang documents directly in terminals that support the Kitty graphics protocol. It uses C++20, Cairo and Pango. It runs in Kitty and Kitilix, including over SSH, with an ANSI text fallback.
 
-## Installazione rapida
+## Install on Linux
 
-Le [release](https://github.com/vroby65/kittyui/releases/latest) contengono i binari Linux per x86-64 e ARM64. Servono glibc 2.35 o successiva, il runtime C++ e le librerie Cairo e Pango. Su Mint, Debian e Ubuntu puoi installare le dipendenze con:
+The [latest release](https://github.com/vroby65/kittyui/releases/latest) provides standalone executable files for x86-64 and ARM64. They require glibc 2.35 or later, the C++ runtime, Cairo and Pango. On Debian, Ubuntu and Linux Mint, install the runtime dependencies.
 
 ```bash
 sudo apt install curl libstdc++6 libcairo2 libpango-1.0-0 libpangocairo-1.0-0 fonts-dejavu-core
 ```
 
-Scarica e avvia l'installer. Seleziona il binario per la tua architettura e lo copia in `~/.local/bin/kittyui`.
+The installer picks the matching release binary and copies it to `~/.local/bin/kittyui`.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/vroby65/kittyui/italiano/scripts/install-binary.sh -o kittyui-install.sh
+curl -fsSL https://raw.githubusercontent.com/vroby65/kittyui/main/scripts/install-binary.sh -o kittyui-install.sh
 sh kittyui-install.sh
 "$HOME/.local/bin/kittyui" --help
 ```
 
-Per provare gli esempi italiani con il binario installato:
+The installer accepts an optional installation prefix. You can also download the executable directly from the release and make it executable with `chmod +x`.
+
+## Try the examples
+
+Clone the examples and make the installed command available in the current shell.
 
 ```bash
-git clone --branch italiano https://github.com/vroby65/kittyui.git
+git clone https://github.com/vroby65/kittyui.git
 cd kittyui
 export PATH="$HOME/.local/bin:$PATH"
+
+kittyui examples/hello.oui
 kittyui examples/dashboard.oui
-./examples/bash/panoramica.sh
+kittyui < examples/dashboard.oui
+cat examples/dashboard.oui | kittyui
+kittyui --backend ansi examples/dashboard.oui
+kittyui --validate examples/dashboard.oui
+```
+
+Use the arrow and page keys to scroll. **F4** changes the color theme, **F5** redraws the view, and **F10** or `q` exits. Click a button or focus it with **Tab** and press **Enter**. SSH sessions need a PTY, for example `ssh -t host 'kittyui dashboard.oui'`.
+
+### Bash dashboards and interactive examples
+
+Run these scripts directly in Kitty or Kitilix. Each script can use the installed `kittyui` command or the build in this checkout.
+
+```bash
+./examples/bash/overview.sh
+./examples/bash/disk.sh "$HOME"
+./examples/bash/ram.sh
+TZ=UTC ./examples/bash/clock.sh
+./examples/bash/system.sh
+./examples/bash/load.sh
+./examples/bash/cpu-history.sh
+./examples/bash/button.sh
+./examples/bash/calculator.sh
+```
+
+`load.sh` compares the 1-, 5-, and 15-minute load averages. `cpu-history.sh` samples CPU usage once per second and draws the line chart after six seconds. The calculator accepts clicks or keyboard input and supports decimal numbers. Press **C** to clear it.
+
+With redirected output the scripts emit OpenUI, which can be piped to KittyUI or saved for later.
+
+```bash
+./examples/bash/overview.sh > monitor.oui
+kittyui --validate monitor.oui
+watch -n 1 'examples/bash/clock.sh | kittyui --backend ansi'
+```
+
+### Disk usage treemap in Python
+
+The disk explorer needs Python 3.10 or later and its standard library.
+
+```bash
 ./examples/python/ncdu.py "$HOME"
 ```
 
-## Compilazione
+After the scan, click a colored directory tile to open it. Click **Up** to go back and use **Previous** or **Next** for additional pages. Neutral tiles represent files. The map uses allocated disk space, stays on the starting filesystem and displays symbolic links without following them. With no path argument it scans the current directory.
 
-Servono un compilatore C++20, CMake 3.16+, pkg-config e i pacchetti di sviluppo di Cairo e Pango. Per i test CLI e PTY serve Python 3.9+. A runtime servono le librerie condivise di Cairo e Pango, il runtime del compilatore e almeno un font. Il renderer usa la famiglia «Sans».
+## Build from source
 
-| Distribuzione | Pacchetti per compilare |
+You need a C++20 compiler, CMake 3.16+, pkg-config and the Cairo and Pango development libraries. Python 3.9+ enables the CLI and PTY tests.
+
+| Distribution | Build dependencies |
 | --- | --- |
-| Mint, Debian, Ubuntu | `build-essential cmake pkg-config libcairo2-dev libpango1.0-dev fonts-dejavu-core` |
+| Debian, Ubuntu, Linux Mint | `build-essential cmake pkg-config libcairo2-dev libpango1.0-dev fonts-dejavu-core` |
 | Arch Linux | `base-devel cmake pkgconf cairo pango ttf-dejavu` |
 | Alpine Linux | `build-base cmake pkgconf cairo-dev pango-dev font-dejavu` |
 
-La compilazione è stata verificata su Linux Mint 22.3 x86-64.
-
 ```bash
 ./scripts/build.sh
-cmake --build build --target test
+ctest --test-dir build --output-on-failure
 ./scripts/install.sh
 ```
 
-Per impostazione predefinita lo script di installazione usa `~/.local`. Accetta un prefisso alternativo come primo argomento.
+Use `./build/kittyui` to run the build before installation. The source installer defaults to `~/.local` and accepts a different prefix as its first argument.
 
-## Esempi
+## Component catalog
 
-```bash
-./build/kittyui examples/hello.oui
-./build/kittyui examples/dashboard.oui
-./build/kittyui < examples/dashboard.oui
-cat examples/dashboard.oui | ./build/kittyui
-./build/kittyui --backend kitty examples/dashboard.oui
-./build/kittyui --backend ansi examples/dashboard.oui
-./build/kittyui --validate examples/dashboard.oui
-./build/kittyui --help
-```
+KittyUI reads a static subset of OpenUI Lang and supports `Stack`, `Card`, `CardHeader`, `TextContent`, `Text`, `Separator`, one-series `BarChart` and `LineChart`, and `Button`. The KittyUI catalog adds `Heading`, `Row`, `Column`, `Divider`, `Calculator` and `Treemap`.
 
-La rilevazione automatica interroga il terminale. Su output rediretto KittyUI stampa testo semplice. La modalità `--backend kitty` richiede un terminale di controllo in primo piano. Per una sessione SSH, l'host remoto deve fornire una PTY e il terminale locale deve accettare il protocollo grafico.
+`@Exit()` closes the view. `@Emit(id)` sends a numeric event to the host application when a session socket is configured. The [architecture notes](docs/architecture.md) list supported signatures, terminal behavior and compatibility limits.
 
-```bash
-ssh -t host 'kittyui dashboard.oui'
-```
+## License
 
-Nella vista grafica le frecce e PagSu/PagGiù scorrono il documento. Home e Fine raggiungono le estremità. F4 cambia tema, F5 forza il ridisegno, F10 o `q` escono.
-
-### Dati reali con Bash
-
-Ogni script in [examples/bash/](examples/bash/) è eseguibile da solo e apre KittyUI quando lo lanci in un terminale. Se sposti lo script in un'altra cartella, serve `kittyui` nel `PATH`. Kitty e Kitilix mostrano la vista grafica. Negli altri terminali si vede la versione testuale. Premi F10 o `q` per uscire dalla vista grafica.
-
-```bash
-./examples/bash/panoramica.sh
-./examples/bash/disco.sh "$HOME"
-./examples/bash/ram.sh
-TZ=Europe/Rome ./examples/bash/orologio.sh
-./examples/bash/sistema.sh
-./examples/bash/carico.sh
-./examples/bash/carico-linee.sh
-./examples/bash/pulsante.sh
-./examples/bash/calcolatrice.sh
-```
-
-Da un'altra cartella puoi usare il percorso completo dello script, per esempio `~/sviluppo/Progetti/kittyui/examples/bash/panoramica.sh`. Disco e panoramica accettano il percorso del filesystem da misurare e usano `/` se lo ometti.
-
-`carico.sh` disegna un grafico a barre con i valori del carico medio a 1, 5 e 15 minuti. `carico-linee.sh` campiona la percentuale di utilizzo della CPU una volta al secondo e apre il grafico dopo circa sei secondi. `pulsante.sh` mostra un esempio minimo di pulsante. In Kitty e Kitilix puoi chiudere queste schermate cliccando **Esci** oppure premendo Tab e Invio.
-
-`calcolatrice.sh` apre una calcolatrice in Kitty e Kitilix. Puoi usare il mouse o digitare numeri, operatori e `=`. Il separatore decimale da tastiera può essere il punto o la virgola. Premi **C** per azzerare e **Esci** o F10 per chiudere.
-
-Se colleghi stdout a una pipe o a un file, lo script emette il sorgente OpenUI.
-
-```bash
-./examples/bash/panoramica.sh > monitor.oui
-./build/kittyui --validate monitor.oui
-```
-
-Per aggiornare l'orologio ogni secondo o l'intera panoramica ogni due secondi, usa il backend ANSI con `watch`. Premi Ctrl+C per uscire.
-
-```bash
-watch -n 1 'examples/bash/orologio.sh | ./build/kittyui --backend ansi'
-watch -n 2 'examples/bash/panoramica.sh | ./build/kittyui --backend ansi'
-watch -n 2 'examples/bash/carico.sh | ./build/kittyui --backend ansi'
-```
-
-### Mappa dello spazio su disco con Python
-
-Apri Kitty o Kitilix e avvia l'esempio con Python 3.10 o successivo.
-
-```bash
-./examples/python/ncdu.py "$HOME"
-```
-
-Il programma scansiona la cartella indicata e mostra lo spazio allocato. Clicca su una cartella colorata per entrarci e su **Su** per risalire. I file sono mostrati in un colore neutro. Usa **Precedente** e **Successiva** nelle cartelle con più di 12 elementi. Premi F10 oppure clicca **Esci** per chiudere. Se ometti il percorso, lo script analizza la cartella corrente.
-
-La scansione resta sul filesystem di partenza e considera lo spazio effettivamente allocato. I link simbolici sono mostrati come elementi e i loro bersagli restano fuori dalla scansione.
-
-## Catalogo del prototipo
-
-`Stack`, `Card`, `CardHeader`, `TextContent`, `Text` e `Separator` usano l'ordine degli argomenti della libreria ufficiale `openuiLibrary`. Il catalogo KittyUI aggiunge `Heading(text)`, `Row(children, gap?)`, `Column(children, gap?)` e `Divider()`. L'esempio dashboard usa solo componenti ufficiali.
-
-`BarChart` e `LineChart` accettano una serie di valori. Il pulsante `Button(label, @Exit())` chiude la vista grafica. Il backend ANSI mostra una rappresentazione testuale dei grafici e del pulsante.
-
-`Calculator()` è un componente KittyUI con display e tastierino per le quattro operazioni.
-
-`Treemap([Tile(...)])` mostra riquadri proporzionali ai pesi. L'azione `@Emit(id)` invia un evento al programma che ospita la vista quando è configurato un socket di sessione.
-
-File e pipe vengono letti fino a EOF. Tabelle, immagini come componenti, altri widget, aggiornamento in streaming e modalità watch fanno parte delle fasi successive. Le firme supportate, i confini di compatibilità e le decisioni sul protocollo sono descritti in [docs/architecture.md](docs/architecture.md).
-
-## Licenza
-
-MIT. Vedi [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

@@ -1,17 +1,17 @@
 root = Stack([hero, metrics, details], "column", "l")
-hero = Card([CardHeader("Monitor di sistema", "Riepilogo locale · dati dimostrativi")])
+hero = Card([CardHeader("System monitor", "Local overview · sample data")])
 metrics = Stack([cpu, memory, jobs], "row", "m", "stretch", "start", true)
 
 $cpuPercent = 27
 memorySamples = [341, 512, 289, 610]
-cpu = Card([TextContent("CPU", "small"), TextContent("" + $cpuPercent + "%", "large-heavy"), TextContent("Carico medio", "small")])
-memory = Card([TextContent("MEMORIA", "small"), TextContent("" + @Sum(memorySamples) + " MB", "large-heavy"), TextContent("Processi osservati", "small")])
-jobs = Card([TextContent("SERVIZI", "small"), TextContent("4 / 4", "large-heavy"), TextContent("Disponibili", "small")])
+cpu = Card([TextContent("CPU", "small"), TextContent("" + $cpuPercent + "%", "large-heavy"), TextContent("Load average", "small")])
+memory = Card([TextContent("MEMORY", "small"), TextContent("" + @Sum(memorySamples) + " MB", "large-heavy"), TextContent("Processes in view", "small")])
+jobs = Card([TextContent("SERVICES", "small"), TextContent("4 / 4", "large-heavy"), TextContent("Available", "small")])
 
 details = Card([
-  CardHeader("Stato dei servizi"),
+  CardHeader("Service status"),
   Separator(),
-  Stack([TextContent("Acquisizione dati"), TextContent("In esecuzione", "small-heavy")], "row", "s"),
-  Stack([TextContent("Backup locale"), TextContent("Ultimo esito: completato", "small-heavy")], "row", "s"),
-  Stack([TextContent("Coda di lavoro"), TextContent("Nessuna attività in attesa", "small-heavy")], "row", "s")
+  Stack([TextContent("Data collection"), TextContent("Running", "small-heavy")], "row", "s"),
+  Stack([TextContent("Local backup"), TextContent("Last run: complete", "small-heavy")], "row", "s"),
+  Stack([TextContent("Job queue"), TextContent("No pending jobs", "small-heavy")], "row", "s")
 ])

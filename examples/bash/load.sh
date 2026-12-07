@@ -11,8 +11,8 @@ read -r load1 load5 load15 _ < /proc/loadavg
 
 "$output" <<OPENUI
 root = Card([
-  CardHeader("Carico di sistema", "Medie degli ultimi 1, 5 e 15 minuti"),
-  BarChart(["1 minuto", "5 minuti", "15 minuti"], [Series("Carico medio", [$load1, $load5, $load15])]),
-  Button("Esci", @Exit())
+  CardHeader("System load", "Averages over the last 1, 5, and 15 minutes"),
+  BarChart(["1 minute", "5 minutes", "15 minutes"], [Series("Load average", [$load1, $load5, $load15])]),
+  Button("Exit", @Exit())
 ])
 OPENUI

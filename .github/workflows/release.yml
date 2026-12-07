@@ -1,0 +1,61 @@
+name: Release Linux binaries
+
+on:
+  push:
+    tags: ['v[0-9]*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-22.04
+            architecture: x86_64
+          - runner: ubuntu-22.04-arm
+            architecture: aarch64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential cmake pkg-config libcairo2-dev libpango1.0-dev fonts-dejavu-core python3
+      - name: Build and test
+        run: |
+          ./scripts/build.sh
+          ctest --test-dir build --output-on-failure
+      - name: Prepare executable
+        env:
+          ASSET: kittyui-linux-${{ matrix.architecture }}
+        run: |
+          install -Dm755 build/kittyui "dist/$ASSET"
+          strip "dist/$ASSET"
+          "dist/$ASSET" --validate examples/dashboard.oui
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: kittyui-linux-${{ matrix.architecture }}
+          path: dist/kittyui-linux-${{ matrix.architecture }}
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: kittyui-linux-*
+          path: dist
+          merge-multiple: true
+      - name: Publish executables
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" dist/kittyui-linux-x86_64 dist/kittyui-linux-aarch64 \
+            --verify-tag --title "KittyUI $TAG" --generate-notes

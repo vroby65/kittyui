@@ -36,7 +36,7 @@ void Calculator::press(char key) {
         }
         return;
     }
-    if (display_ == "Errore" || std::string_view("+-*/=").find(key) == std::string_view::npos)
+    if (display_ == "Error" || std::string_view("+-*/=").find(key) == std::string_view::npos)
         return;
 
     double current = 0;
@@ -45,7 +45,7 @@ void Calculator::press(char key) {
         current = calculate(left_, operation_, current);
         if (!std::isfinite(current)) {
             *this = Calculator{};
-            display_ = "Errore";
+            display_ = "Error";
             return;
         }
         char buffer[48];

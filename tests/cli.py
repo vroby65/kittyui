@@ -34,7 +34,7 @@ def check_cli():
     assert run("--validate", data=b"root = \n").returncode == 1
     assert run("--validate", data=b"x" * (1024 * 1024 + 1)).returncode == 1
     output = run(dashboard)
-    assert output.returncode == 0 and b"Monitor di sistema" in output.stdout
+    assert output.returncode == 0 and b"System monitor" in output.stdout
     assert output.stdout == run(data=source).stdout
     assert output.stdout == run("--backend", "ansi", dashboard).stdout
     assert b"\x1b" not in output.stdout
@@ -178,7 +178,7 @@ def check_graphics():
     with Session([dashboard]) as session:
         session.until(lambda output: b"\x1b[c" in output)
         session.send(b"\x1b[?1;2c")
-        session.until(lambda output: b"Monitor di sistema" in output)
+        session.until(lambda output: b"System monitor" in output)
         _, status = os.waitpid(session.pid, 0)
         session.waited = True
         assert os.waitstatus_to_exitcode(status) == 0
@@ -187,9 +187,9 @@ def check_graphics():
 
 
 def check_exit_button():
-    button = b'root = Button("Esci", @Exit())'
+    button = b'root = Button("Exit", @Exit())'
     ansi = run("--backend", "ansi", data=button)
-    assert ansi.returncode == 0 and b"[ Esci ]" in ansi.stdout
+    assert ansi.returncode == 0 and b"[ Exit ]" in ansi.stdout
     with Session(["--backend", "kitty"], button) as session:
         session.until(lambda output: len(frames(output)) == 1)
         assert b"\x1b[?1000h\x1b[?1006h" in session.log
@@ -241,7 +241,7 @@ def check_treemap_session():
             session.until(lambda output: len(frames(output)) == 1)
             session.send(b"\x1b[<0;10;5M\x1b[<0;10;5m")
             assert events.readline() == b'{"id":42}\n'
-            reader.sendall(b'root = Card([CardHeader("Apps"), Button("Esci", @Exit())])\n')
+            reader.sendall(b'root = Card([CardHeader("Apps"), Button("Exit", @Exit())])\n')
             session.until(lambda output: len(frames(output)) == 2)
             assert frames(session.log)[0][1] != frames(session.log)[1][1]
             assert session.log.count(b"\x1b[?1049h") == 1

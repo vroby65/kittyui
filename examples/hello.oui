@@ -1,2 +1,2 @@
-root = Card([CardHeader("Ciao, KittyUI", "OpenUI Lang nel terminale"), greeting])
-greeting = TextContent("Rendering nativo con Cairo e Pango.")
+root = Card([CardHeader("Hello, KittyUI", "OpenUI Lang in your terminal"), greeting])
+greeting = TextContent("Native rendering with Cairo and Pango.")
