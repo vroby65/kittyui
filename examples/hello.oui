@@ -1,0 +1,2 @@
+root = Card([CardHeader("Ciao, KittyUI", "OpenUI Lang nel terminale"), greeting])
+greeting = TextContent("Rendering nativo con Cairo e Pango.")
