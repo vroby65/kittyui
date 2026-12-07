@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(KittyUI VERSION 0.1.0 LANGUAGES CXX)
+project(KittyUI VERSION 0.1.1 LANGUAGES CXX)
 
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(DRAW REQUIRED IMPORTED_TARGET pangocairo cairo)
@@ -19,6 +19,7 @@ target_link_libraries(kittyui_core PRIVATE PkgConfig::DRAW)
 
 add_executable(kittyui src/main.cpp src/events/terminal.cpp)
 target_link_libraries(kittyui PRIVATE kittyui_core)
+target_compile_definitions(kittyui PRIVATE KITTYUI_VERSION="${PROJECT_VERSION}")
 foreach(target kittyui_core kittyui)
     target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
     set_target_properties(${target} PROPERTIES CXX_EXTENSIONS OFF)

@@ -14,8 +14,7 @@
 
 namespace {
 
-constexpr auto usage = R"(KittyUI 0.1.0
-Usage: kittyui [--backend auto|kitty|ansi] [--validate] [--session-fd FD] [FILE|-]
+constexpr auto usage = "KittyUI " KITTYUI_VERSION "\n" R"(Usage: kittyui [--backend auto|kitty|ansi] [--validate] [--session-fd FD] [FILE|-]
        kittyui --help
 
 Read an OpenUI Lang document from FILE or stdin.

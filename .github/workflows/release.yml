@@ -51,11 +51,11 @@ jobs:
           pattern: kittyui-linux-*
           path: dist
           merge-multiple: true
-      - name: Publish executables
+      - name: Stage executables in a release draft
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
           gh release create "$TAG" dist/kittyui-linux-x86_64 dist/kittyui-linux-aarch64 \
-            --verify-tag --title "KittyUI $TAG" --generate-notes
+            --verify-tag --draft --title "KittyUI $TAG" --generate-notes
