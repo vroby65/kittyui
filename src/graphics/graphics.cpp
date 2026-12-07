@@ -13,23 +13,40 @@
 
 namespace kittyui {
 
-std::string detail::safeText(std::string_view text) {
+std::string detail::safeText(std::string_view text, TextMode mode) {
     std::string clean;
     clean.reserve(text.size());
-    for (std::size_t i = 0; i < text.size(); ++i) {
-        const auto c = static_cast<unsigned char>(text[i]);
-        if (c == 0xC2 && i + 1 < text.size()) {
-            const auto next = static_cast<unsigned char>(text[i + 1]);
-            if (next >= 0x80 && next <= 0x9F) {
-                ++i;
-                continue;
+    while (!text.empty()) {
+        const auto* start = text.data();
+        // GLib treats an embedded NUL as incomplete input. U+0000 is a control.
+        const auto c = *start == '\0' ? 0u : g_utf8_get_char_validated(start, text.size());
+        if (c == static_cast<gunichar>(-1) || c == static_cast<gunichar>(-2)) {
+            clean += "\xef\xbf\xbd";
+            text.remove_prefix(1);
+            continue;
+        }
+
+        const auto length = static_cast<std::size_t>(g_utf8_next_char(start) - start);
+        const bool control = c < 0x20 || (c >= 0x7f && c <= 0x9f);
+        if (!control || (mode == TextMode::Rendered && (c == '\t' || c == '\n'))) {
+            clean.append(text.substr(0, length));
+        } else if (mode == TextMode::Diagnostic) {
+            switch (c) {
+                case '\t': clean += "\\t"; break;
+                case '\n': clean += "\\n"; break;
+                case '\r': clean += "\\r"; break;
+                default: {
+                    constexpr char hex[] = "0123456789ABCDEF";
+                    clean += "\\x";
+                    clean += hex[c >> 4];
+                    clean += hex[c & 0x0f];
+                    break;
+                }
             }
         }
-        if (c == '\t' || c == '\n' || (c >= 32 && c != 127)) clean += text[i];
+        text.remove_prefix(length);
     }
-    const std::unique_ptr<gchar, decltype(&g_free)> valid(
-        g_utf8_make_valid(clean.data(), static_cast<gssize>(clean.size())), g_free);
-    return valid.get();
+    return clean;
 }
 
 namespace {

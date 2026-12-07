@@ -72,7 +72,7 @@ public:
                 // Screen and termios restoration still need to run.
             }
             if (mouse_) writeAll("\x1b[?1000l\x1b[?1006l");
-            writeAll("\x1b[?1049l");
+            writeAll(pasteWasEnabled_ ? "\x1b[?2004h\x1b[?1049l" : "\x1b[?2004l\x1b[?1049l");
         }
         if (changed_) {
             while (tcsetattr(fd_, TCSANOW, &original_) == -1 && errno == EINTR) {}
@@ -82,12 +82,12 @@ public:
 
     bool available() const { return fd_ >= 0 && tcgetpgrp(fd_) == getpgrp(); }
 
-    void inputMode() {
-        if (tcgetattr(fd_, &original_) != 0)
+    void inputMode(bool kernelSignals = true) {
+        if (!changed_ && tcgetattr(fd_, &original_) != 0)
             throw std::system_error(errno, std::generic_category(), "tcgetattr");
         auto settings = original_;
-        settings.c_lflag &= ~(ICANON | ECHO | IEXTEN);
-        settings.c_lflag |= ISIG;
+        settings.c_lflag &= ~(ICANON | ECHO | IEXTEN | ISIG);
+        if (kernelSignals) settings.c_lflag |= ISIG;
         settings.c_iflag &= ~(IXON | ICRNL | INLCR | IGNCR | ISTRIP);
         settings.c_cc[VMIN] = 1;
         settings.c_cc[VTIME] = 0;
@@ -96,9 +96,21 @@ public:
         changed_ = true;
     }
 
-    void enter() {
+    void enter(bool pasteWasEnabled) {
+        // Interpret signal keys after paste framing, before treating them as commands.
+        inputMode(false);
+        pasteWasEnabled_ = pasteWasEnabled;
         screen_ = true;
-        send("\x1b[?1049h");
+        send("\x1b[?1049h\x1b[?2004h");
+    }
+
+    int signalForKey(char byte) const {
+        const auto key = static_cast<cc_t>(byte);
+        if (key == _POSIX_VDISABLE) return 0;
+        if (key == original_.c_cc[VINTR]) return SIGINT;
+        if (key == original_.c_cc[VQUIT]) return SIGQUIT;
+        if (key == original_.c_cc[VSUSP]) return SIGTSTP;
+        return 0;
     }
 
     void enableMouse() {
@@ -155,6 +167,7 @@ private:
     termios original_{};
     bool changed_ = false;
     bool screen_ = false;
+    bool pasteWasEnabled_ = false;
     bool mouse_ = false;
     std::uint32_t active_ = 0;
 };
@@ -168,15 +181,16 @@ struct Pixels { int width = 0; int height = 0; };
 
 struct Probe {
     bool kitty = false;
+    bool pasteEnabled = false;
     Pixels pixels;
 };
 
-Pixels pixelReply(const std::string& response) {
+Pixels pixelReply(std::string_view response) {
     for (auto position = response.find("\x1b[4;"); position != response.npos;
          position = response.find("\x1b[4;", position + 4)) {
         const auto end = response.find('t', position + 4);
         if (end == response.npos || end - position > 20) continue;
-        const auto reply = response.substr(position + 4, end - position - 4);
+        const std::string reply(response.substr(position + 4, end - position - 4));
         if (reply.find_first_not_of("0123456789;") != reply.npos ||
             reply.find(';') == reply.npos || reply.size() > 11) continue;
         const auto separator = reply.find(';');
@@ -191,20 +205,27 @@ Pixels pixelReply(const std::string& response) {
 Probe probe(Terminal& terminal, std::uint32_t id, bool queryKitty, bool queryPixels) {
     using namespace std::chrono;
     Probe result;
-    if (!queryKitty && !queryPixels) return result;
+    terminal.send("\x1b[?2004$p");
     if (queryPixels) terminal.send("\x1b[14t");
     if (queryKitty) terminal.send(kittyQuery(id));
     const auto replyPrefix = "\x1b_Gi=" + std::to_string(id) + ";OK\x1b\\";
-    const auto deadline = steady_clock::now() + milliseconds(500);
+    const auto deadline = steady_clock::now() + milliseconds(queryKitty || queryPixels ? 500 : 100);
     std::string response;
     while (!interrupted && steady_clock::now() < deadline) {
         response += terminal.readInput(25);
         if (queryKitty) result.kitty = response.find(replyPrefix) != response.npos;
         if (queryPixels) result.pixels = pixelReply(response);
+        constexpr std::string_view pasteReply = "\x1b[?2004;";
+        const auto pasteMode = response.find(pasteReply);
+        const auto mode = pasteMode == response.npos ? std::string_view{} :
+            std::string_view(response).substr(pasteMode + pasteReply.size());
+        const bool gotPasteMode = mode.size() >= 3 && mode.substr(1, 2) == "$y";
+        if (gotPasteMode) result.pasteEnabled = mode[0] == '1' || mode[0] == '3';
         const bool gotAttributes = response.find("\x1b[?") != response.npos &&
             response.find('c', response.find("\x1b[?")) != response.npos;
         if ((!queryKitty || result.kitty || gotAttributes) &&
-            (!queryPixels || result.pixels.width != 0 || gotAttributes)) break;
+            (!queryPixels || result.pixels.width != 0 || gotAttributes) &&
+            (gotPasteMode || gotAttributes)) break;
         if (response.size() > 4096) break;
     }
     return result;
@@ -222,7 +243,7 @@ Viewport dimensions(winsize size, Pixels pixels) {
 
 enum class Key {
     Ignored, Quit, Up, Down, PageUp, PageDown, Home, End, Theme, Redraw,
-    NextFocus, PreviousFocus, Activate, Press, Release, CalculatorInput
+    NextFocus, PreviousFocus, Activate, Press, Release, CalculatorInput, PixelSize
 };
 
 struct Input {
@@ -230,6 +251,7 @@ struct Input {
     int column = 0;
     int row = 0;
     char calculatorKey = '\0';
+    int exitSignal = 0;
 };
 
 Key keyFor(std::string_view sequence) {
@@ -266,37 +288,62 @@ Input mouseInput(std::string_view sequence) {
     return {final == 'M' ? Key::Press : Key::Release, numbers[1], numbers[2]};
 }
 
-std::vector<Input> keys(std::string& input) {
+std::vector<Input> keys(std::string& input, std::optional<std::size_t>& pasteEndMatch,
+                        const Terminal& terminal) {
+    constexpr std::string_view pasteEnd = "\x1b[201~";
     std::vector<Input> result;
     std::size_t start = 0;
     while (start < input.size()) {
+        if (pasteEndMatch) {
+            const char c = input[start++];
+            if (c == pasteEnd[*pasteEndMatch]) {
+                if (++*pasteEndMatch == pasteEnd.size()) pasteEndMatch.reset();
+            } else {
+                *pasteEndMatch = c == pasteEnd.front() ? 1 : 0;
+            }
+            continue;
+        }
         if (input[start] != '\x1b') {
-            const char c = input[start];
+            const char c = input[start++];
+            if (const auto signal = terminal.signalForKey(c)) {
+                result.push_back({.key = Key::Quit, .exitSignal = signal});
+                continue;
+            }
             if (c == 'q' || c == 'Q') result.push_back({Key::Quit});
             if (c == '\t') result.push_back({Key::NextFocus});
             if (c == '\r' || c == '\n' || c == ' ') result.push_back({Key::Activate});
             if (std::string_view("0123456789.,+-*/=cC").find(c) != std::string_view::npos)
                 result.push_back({Key::CalculatorInput, 0, 0, c == ',' ? '.' : c});
-            ++start;
             continue;
         }
         if (input.size() - start < 2) break;
         if (input[start + 1] == '_') {
-            const auto end = input.find("\x1b\\", start + 2);
-            if (end == input.npos) break;
-            start = end + 2;
+            const auto end = input.find('\x1b', start + 2);
+            if (end == input.npos || end + 1 == input.size()) break;
+            start = input[end + 1] == '\\' ? end + 2 : end;
             continue;
         }
         if (input[start + 1] != '[' && input[start + 1] != 'O') {
-            start += 2;
+            start += input[start + 1] == '\x1b' ? 1 : 2;
             continue;
         }
         const auto first = start + 2;
         auto end = first;
-        while (end < input.size() && (input[end] < '@' || input[end] > '~')) ++end;
+        while (end < input.size() && input[end] != '\x1b' && (input[end] < '@' || input[end] > '~')) ++end;
         if (end == input.size()) break;
+        if (input[end] == '\x1b') {
+            start = end;
+            continue;
+        }
         const auto sequence = std::string_view(input).substr(start, end - start + 1);
-        result.push_back(sequence.starts_with("\x1b[<") ? mouseInput(sequence) : Input{keyFor(sequence)});
+        if (sequence == "\x1b[200~") {
+            pasteEndMatch = 0;
+        } else if (sequence.starts_with("\x1b[4;") && sequence.back() == 't') {
+            const auto pixels = pixelReply(sequence);
+            if (pixels.width > 0) result.push_back({Key::PixelSize, pixels.width, pixels.height});
+        } else {
+            result.push_back(sequence.starts_with("\x1b[<") ? mouseInput(sequence) : Input{keyFor(sequence)});
+        }
         start = end + 1;
     }
     input.erase(0, start);
@@ -374,7 +421,7 @@ std::optional<int> showKitty(Component& tree, Backend backend, int sessionFd) {
                           size.ws_xpixel == 0 || size.ws_ypixel == 0);
     if (interrupted) return 128 + interrupted;
     if (backend == Backend::Auto && !response.kitty) return std::nullopt;
-    terminal.enter();
+    terminal.enter(response.pasteEnabled);
 
     auto view = dimensions(size, response.pixels);
     int scroll = 0;
@@ -383,6 +430,7 @@ std::optional<int> showKitty(Component& tree, Backend backend, int sessionFd) {
     bool redraw = true;
     bool second = false;
     std::string pending;
+    std::optional<std::size_t> pasteEndMatch;
     std::vector<ButtonHit> buttons;
     std::optional<std::size_t> focus;
     std::optional<std::size_t> pressed;
@@ -417,6 +465,14 @@ std::optional<int> showKitty(Component& tree, Backend backend, int sessionFd) {
         }
         return false;
     };
+    const auto resizeView = [&](Pixels pixels) {
+        const auto next = dimensions(size, pixels);
+        if (next == view) return false;
+        view = next;
+        redraw = true;
+        pressed.reset();
+        return true;
+    };
     while (!interrupted) {
         if (redraw) {
             auto frame = render(tree, view.width, view.height, scroll, light, focus);
@@ -435,19 +491,19 @@ std::optional<int> showKitty(Component& tree, Backend backend, int sessionFd) {
         if (current.ws_col != size.ws_col || current.ws_row != size.ws_row ||
             current.ws_xpixel != size.ws_xpixel || current.ws_ypixel != size.ws_ypixel) {
             size = current;
-            response.pixels = (size.ws_xpixel && size.ws_ypixel) ? Pixels{} :
-                probe(terminal, base + 2, false, true).pixels;
-            const auto next = dimensions(size, response.pixels);
-            resized = next != view;
-            redraw = resized;
-            view = next;
-            pressed.reset();
+            // Read the reply through the normal decoder so resizing cannot swallow paste markers.
+            if (!size.ws_xpixel || !size.ws_ypixel) terminal.send("\x1b[14t");
+            resized = resizeView({});
         }
         int nextScroll = scroll;
         newPage = false;
-        for (const auto& event : keys(pending)) {
+        for (const auto& event : keys(pending, pasteEndMatch, terminal)) {
             switch (event.key) {
-                case Key::Quit: return 0;
+                case Key::Quit: return event.exitSignal ? 128 + event.exitSignal : 0;
+                case Key::PixelSize:
+                    if (!size.ws_xpixel || !size.ws_ypixel)
+                        resized = resizeView({event.column, event.row}) || resized;
+                    break;
                 case Key::Up: nextScroll -= 36; break;
                 case Key::Down: nextScroll += 36; break;
                 case Key::PageUp: nextScroll -= view.height; break;

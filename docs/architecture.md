@@ -59,6 +59,8 @@ Cairo scrive il PNG in memoria. KittyUI trasferisce i byte direttamente con `t=d
 
 La sessione grafica usa uno schermo alternativo. Se sono presenti pulsanti attivi, abilita il mouse SGR e calcola il bersaglio del clic con la geometria dell'ultimo frame, tenendo conto dello scorrimento. Tab e Maiusc+Tab spostano il focus, Invio o Spazio attivano il pulsante. All'uscita elimina l'immagine applicativa e ripristina schermo, cursore, modalità mouse e termios. Vengono gestiti SIGINT, SIGTERM, SIGHUP, SIGQUIT e SIGTSTP. SIGKILL e la perdita improvvisa della PTY impediscono la pulizia del terminale da parte del processo.
 
+La vista grafica abilita il bracketed paste e ripristina lo stato precedente quando il terminale lo comunica. I dati tra i delimitatori di incolla vengono scartati. I tasti di interruzione vengono interpretati fuori da questi delimitatori.
+
 Il processo KittyUI usa superfici raster e non richiede un server X11 o Wayland. Nella build Linux Mint, il pacchetto di sistema di Cairo carica comunque librerie client X11/XCB come dipendenze transitive. Kitty e Kitilix possono usare un sistema grafico sul dispositivo che presenta la finestra. Via SSH il processo può restare sull'host remoto e inviare le immagini sulla PTY. Multiplexer e passthrough dedicati sono da verificare.
 
 Il backend ANSI conserva testo e raggruppamenti con uno scorrimento gestito dal terminale. È stato preferito a una modalità ibrida per il prototipo. Una modalità ibrida richiederebbe un layout comune in celle per sincronizzare testo e posizionamento delle immagini, con compromessi per font proporzionali e testo multilingue.

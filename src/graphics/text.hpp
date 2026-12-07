@@ -5,6 +5,8 @@
 
 namespace kittyui::detail {
 
-std::string safeText(std::string_view text);
+enum class TextMode { Rendered, Diagnostic };
+
+std::string safeText(std::string_view text, TextMode mode = TextMode::Rendered);
 
 }
