@@ -6,21 +6,21 @@ KittyUI renders OpenUI Lang documents directly in terminals that support the Kit
 
 ## Install on Linux
 
-The [latest release](https://github.com/vroby65/kittyui/releases/latest) provides standalone executable files for x86-64 and ARM64. They require glibc 2.35 or later, the C++ runtime, Cairo and Pango. On Debian, Ubuntu and Linux Mint, install the runtime dependencies.
+The [v0.1.1 release](https://github.com/vroby65/kittyui/releases/tag/v0.1.1) provides standalone executable files for x86-64 and ARM64. They require glibc 2.35 or later, the C++ runtime, Cairo and Pango. On Debian, Ubuntu and Linux Mint, install the runtime dependencies.
 
 ```bash
-sudo apt install curl libstdc++6 libcairo2 libpango-1.0-0 libpangocairo-1.0-0 fonts-dejavu-core
+sudo apt install curl openssh-client libstdc++6 libcairo2 libpango-1.0-0 libpangocairo-1.0-0 fonts-dejavu-core
 ```
 
-The installer picks the matching release binary and copies it to `~/.local/bin/kittyui`.
+This installer uses a fixed v0.1.1 download URL, verifies the signed manifest and the executable's SHA-256, and installs it at `~/.local/bin/kittyui`.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/vroby65/kittyui/main/scripts/install-binary.sh -o kittyui-install.sh
+curl -fsSL https://raw.githubusercontent.com/vroby65/kittyui/f2698290b1b9e6c39ad703bd1961ccdf44e6e9b1/scripts/install-binary.sh -o kittyui-install.sh
 sh kittyui-install.sh
 "$HOME/.local/bin/kittyui" --help
 ```
 
-The installer accepts an optional installation prefix. You can also download the executable directly from the release and make it executable with `chmod +x`.
+The installer accepts an optional installation prefix. The [release signing key](keys/kittyui-release.pub) has the OpenSSH fingerprint `SHA256:SU3I5fiVb2ksD6dlT+UqkEQRfcPJYwAGa4eocbwVCUU`.
 
 ## Try the examples
 

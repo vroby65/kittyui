@@ -62,6 +62,8 @@ KittyUI needs no running X11 or Wayland server. The system Cairo package may loa
 
 CTest covers parsing, rendering, Kitty chunks, input through pipes, resize, scroll, mouse, keyboard, host events, signal cleanup and the ANSI fallback. The renderer has also been checked in Kitty 0.32.2, Kitilix 0.51.0 and a local OpenSSH PTY session on Linux Mint.
 
-Version tags build and test native Linux executables on Ubuntu 22.04 for x86-64 and ARM64. Release assets are stripped executables that use the system Cairo and Pango libraries.
+Version tags build and test native Linux executables on Ubuntu 22.04 for x86-64 and ARM64. The workflow uploads the stripped executables to a draft release. The maintainer downloads those exact draft assets and generates `SHA256SUMS` with `# KittyUI <tag>` as its first line, followed by the two SHA-256 entries.
+
+Sign the manifest locally with `ssh-keygen -Y sign -f "$signing_key" -n kittyui-release SHA256SUMS`. Verify the signature against the [pinned public key](../keys/kittyui-release.pub) and verify both asset hashes. Upload `SHA256SUMS` and `SHA256SUMS.sig` to the draft before publishing. The private key stays outside the repository and GitHub Actions. For each new version, update the installer and the README links on both branches.
 
 Further work includes tables, embedded images, more chart series and widgets, watch mode, incremental parsing, and a public C++ library API.
