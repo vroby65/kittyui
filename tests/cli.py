@@ -46,6 +46,26 @@ def check_cli():
     assert forced.returncode == 1 and b"foreground terminal" in forced.stderr
 
 
+def check_text_safety():
+    unicode_text = "Caffè 🍓".encode()
+    rendered = run("--backend", "ansi", data=b'root = TextContent("' + unicode_text
+                   + b'\\tX\\nY\\u0000\\u001b\\u007f\\u0080\\u009f\xc2\x1b\x9bZ")')
+    assert rendered.returncode == 0
+    assert rendered.stdout == unicode_text + "\tX\nY��Z\n".encode(), rendered.stdout
+
+    untrusted = unicode_text + b"\t\n\r\x1b\x07\x7f\xc2\x9b\xff"
+    escaped = unicode_text + r"\t\n\r\x1B\x07\x7F\x9B".encode() + "�".encode()
+    for args, prefix, code in (
+        ((b"--" + untrusted,), b"unknown option: --", 2),
+        (("--backend", untrusted), b"unknown backend: ", 2),
+        (("--", b"./missing-" + untrusted), b"could not open source file ./missing-", 1),
+    ):
+        result = run(*args)
+        assert result.returncode == code
+        hint = b"Try kittyui --help.\n" if code == 2 else b""
+        assert result.stderr == b"kittyui: " + prefix + escaped + b"\n" + hint, result.stderr
+
+
 class Session:
     def __init__(self, args, data=None, geometry=(24, 80, 720, 432), inherit=()):
         read_end, write_end = os.pipe()
@@ -97,13 +117,18 @@ class Session:
         assert condition(self.log), (self.log[:350], self.log[-200:])
         return self.log
 
-    def finish(self, expected):
-        self.until(lambda output: b"\x1b[?1049l" in output)
+    def finish(self, expected, *, diagnostic=b"", paste_reset=b"\x1b[?2004l"):
+        cleanup = paste_reset + b"\x1b[?1049l"
+        self.until(lambda output: cleanup in output and diagnostic in output)
         _, status = os.waitpid(self.pid, 0)
         self.waited = True
         assert os.waitstatus_to_exitcode(status) == expected
         assert termios.tcgetattr(self.fd) == self.original, "termios leaked"
-        assert self.log.endswith(b"\x1b[?1049l")
+        assert b"\x1b[?1049h\x1b[?2004h" in self.log
+        if diagnostic:
+            assert diagnostic in self.log.partition(cleanup)[2]
+        else:
+            assert self.log.endswith(cleanup)
 
     def __enter__(self):
         return self
@@ -184,6 +209,7 @@ def check_graphics():
         assert os.waitstatus_to_exitcode(status) == 0
         assert termios.tcgetattr(session.fd) == session.original
         assert b"\x1b[?1049h" not in session.log and not frames(session.log)
+        assert b"\x1b[?2004h" not in session.log
 
 
 def check_exit_button():
@@ -227,6 +253,41 @@ def check_calculator():
         session.finish(0)
 
 
+def check_split_paste():
+    with Session(["--backend", "kitty"], b"root = Calculator()") as session:
+        session.until(lambda output: len(frames(output)) == 1)
+        original = frames(session.log)[0][1]
+        session.send(b"\x1b")  # Escape from the keyboard, followed by a split paste opener.
+        time.sleep(0.03)
+        session.send(b"\x1b[20")
+        time.sleep(0.03)
+        session.send(b"0~" + b"x" * 2048 + b"12,5*2=\t\rq\x1b[21~\x03\x1a\x1c")
+        session.resize(25, 80, 720, 432)
+        session.until(lambda output: len(frames(output)) == 2)
+        assert frames(session.log)[1][1] == original
+        session.resize(24, 80, 0, 0)
+        session.until(lambda output: b"\x1b[14t" in output and len(frames(output)) == 3)
+        assert frames(session.log)[2][1] == original
+        session.send(b"\x1b[2")
+        time.sleep(0.03)
+        session.send(b"01~12,5*2=")
+        session.until(lambda output: len(frames(output)) == 4)
+        assert frames(session.log)[3][1] != original
+        session.send(b"\x1b[4;456;800t")
+        session.until(lambda output: len(frames(output)) == 5)
+        assert struct.unpack_from(">II", frames(session.log)[4][1], 16) == (800, 456)
+        session.send(b"\x03")
+        session.finish(128 + signal.SIGINT)
+
+    with Session(["--backend", "kitty"], b"root = Calculator()") as session:
+        session.until(lambda output: b"\x1b[?2004$p" in output)
+        session.send(b"\x1b[?2004;1$y")
+        session.until(lambda output: len(frames(output)) == 1)
+        session.send(b"q")
+        session.finish(0, paste_reset=b"\x1b[?2004h")
+        assert b"\x1b[?2004l" not in session.log
+
+
 def check_treemap_session():
     source = b'root = Treemap([Tile("Apps", 3, "3 GiB", @Emit(42)), Tile("file", 1, "1 GiB")])'
     assert run("--validate", data=source).returncode == 0
@@ -239,18 +300,42 @@ def check_treemap_session():
         reader.settimeout(4)
         with reader.makefile("rb") as events:
             session.until(lambda output: len(frames(output)) == 1)
-            session.send(b"\x1b[<0;10;5M\x1b[<0;10;5m")
+            click = b"\x1b[<0;10;5M\x1b[<0;10;5m"
+            session.send(b"\x1b[200~\t\r" + click + b"\x1b[201~\x1b[15~")
+            session.until(lambda output: len(frames(output)) == 2)
+            assert frames(session.log)[0][1] == frames(session.log)[1][1]
+            assert not select.select([reader], [], [], 0)[0], "pasted input emitted a session event"
+            session.send(click)
             assert events.readline() == b'{"id":42}\n'
             reader.sendall(b'root = Card([CardHeader("Apps"), Button("Exit", @Exit())])\n')
-            session.until(lambda output: len(frames(output)) == 2)
-            assert frames(session.log)[0][1] != frames(session.log)[1][1]
+            session.until(lambda output: len(frames(output)) == 3)
+            assert frames(session.log)[1][1] != frames(session.log)[2][1]
             assert session.log.count(b"\x1b[?1049h") == 1
             session.send(b"\t\r")
             session.finish(0)
 
 
+def check_session_error_cleanup():
+    reader, writer = socket.socketpair()
+    with reader, writer, Session(
+        ["--backend", "kitty", "--session-fd", str(writer.fileno())],
+        b'root = Button("Update", @Emit(1))', inherit=(writer.fileno(),),
+    ) as session:
+        writer.close()
+        reader.settimeout(4)
+        session.until(lambda output: len(frames(output)) == 1)
+        session.send(b"\t\r")
+        with reader.makefile("rb") as events:
+            assert events.readline() == b'{"id":1}\n'
+        reader.sendall(b"root = Unknown()\n")
+        session.finish(1, diagnostic=b"unsupported component Unknown")
+
+
 check_cli()
+check_text_safety()
 check_graphics()
 check_exit_button()
 check_calculator()
+check_split_paste()
 check_treemap_session()
+check_session_error_cleanup()

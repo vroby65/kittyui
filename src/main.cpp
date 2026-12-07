@@ -1,6 +1,7 @@
 #include "kittyui/ansi.hpp"
 #include "kittyui/parser.hpp"
 #include "kittyui/terminal.hpp"
+#include "graphics/text.hpp"
 
 #include <unistd.h>
 
@@ -108,10 +109,11 @@ int main(int argc, char** argv) {
         kittyui::printAnsi(std::cout, document.root, color);
         return std::cout ? 0 : 1;
     } catch (const std::invalid_argument& error) {
-        std::cerr << "kittyui: " << error.what() << "\nTry kittyui --help.\n";
+        std::cerr << "kittyui: " << kittyui::detail::safeText(error.what(), kittyui::detail::TextMode::Diagnostic)
+                  << "\nTry kittyui --help.\n";
         return 2;
     } catch (const std::exception& error) {
-        std::cerr << "kittyui: " << error.what() << '\n';
+        std::cerr << "kittyui: " << kittyui::detail::safeText(error.what(), kittyui::detail::TextMode::Diagnostic) << '\n';
         return 1;
     }
 }

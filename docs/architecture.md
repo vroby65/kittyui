@@ -54,6 +54,8 @@ The renderer sends in-memory PNG bytes with `t=d,f=100` in Base64 chunks up to 4
 
 The graphical view uses the alternate screen and enables SGR mouse reporting for interactive widgets. Hit testing uses the latest layout and scroll offset. Tab and Shift+Tab move focus. Enter or Space activates the focused control. Exit removes the application image and restores screen, mouse and terminal settings. A process killed with SIGKILL or an abruptly lost PTY cannot perform this cleanup.
 
+The graphical view enables bracketed paste and restores the previous setting when the terminal reports it. Bytes between paste delimiters are discarded. Interrupt keys are interpreted outside those delimiters.
+
 KittyUI needs no running X11 or Wayland server. The system Cairo package may load X11/XCB client libraries as transitive dependencies. SSH works through a PTY whose local terminal supports Kitty graphics. The ANSI backend preserves text, groups and basic chart summaries.
 
 ## Verification and releases
