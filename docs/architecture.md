@@ -38,6 +38,7 @@ La grammatica rimane quella di OpenUI Lang. Sono supportati i riferimenti anche 
 | Button | `Button(label, action?, variant?, type?, size?)` | `Button(label, action?)` con l'azione locale `@Exit()` |
 | Calculator | Componente personalizzato KittyUI | `Calculator()` con stato locale e tastierino |
 | Treemap | Componente personalizzato KittyUI | `Treemap([Tile(label, weight, caption?, action?)])` |
+| CellGrid | Componente personalizzato KittyUI | `CellGrid(columns, rows, [[row, column, style, text], ...], [row, column]?)` |
 | Image, Table, PieChart | Componenti ufficiali con questi nomi | Fase successiva |
 | RadioGroup, Select, Slider, Tabs | Componenti ufficiali con questi nomi | Fase successiva |
 | TextInput | `Input` | Fase successiva |
@@ -50,6 +51,12 @@ Gli esempi Bash `carico.sh`, `carico-linee.sh` e `pulsante.sh` usano `BarChart`,
 L'esempio `examples/python/ncdu.py` scansiona un filesystem e mantiene l'albero delle dimensioni allocate in Python. Gli inode con più hard link vengono contati una volta. La treemap raggruppa le voci in pagine da 12 e divide l'area della pagina lungo il lato più lungo in proporzione ai pesi. Una dimensione minima aiuta a selezionare i riquadri piccoli.
 
 Con `--session-fd FD`, KittyUI riceve il primo documento da stdin e usa il socket stream ereditato per gli aggiornamenti su richiesta. Un clic o l'attivazione da tastiera di `@Emit(id)` invia una riga JSON `{"id":42}`. Il programma ospite risponde con un documento OpenUI in una singola riga UTF-8 terminata da newline, fino a 1 MiB. La risposta sostituisce la vista nello stesso schermo alternativo. Le sequenze grafiche e di input continuano a usare `/dev/tty`.
+
+## Griglia a celle
+
+`CellGrid` è un componente radice. Le coordinate partono da 1. Ogni segmento scrive testo a partire da una cella e si ferma al bordo destro. Lo stile è una stringa di parametri SGR numerici senza sequenze di escape, vuota per i colori predefiniti. Con `cursore` assente o `null` la griglia non disegna il cursore. Il renderer usa un font monospaziato e le dimensioni in celle dell'applicazione.
+
+`--grid-stream` legge da stdin una riga alla volta e scrive le conferme su stdout. Dopo la verifica del terminale scrive `ready`. Ogni riga OpenUI applica i segmenti alla griglia. Un cambio di dimensioni inizializza una griglia vuota. `paint` invia il frame a `/dev/tty` e risponde `ok`. `reset` svuota la griglia logica e lascia visibile il frame corrente. `hide` elimina il frame e svuota la griglia, poi risponde `ok`. `quit` o EOF chiudono il renderer e rimuovono il frame. Il chiamante gestisce input, schermo alternativo e modalità del terminale dopo la verifica iniziale.
 
 ## Presentazione e terminale
 

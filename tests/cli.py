@@ -31,6 +31,10 @@ def check_cli():
     assert run("--backend", "bad").returncode == 2
     assert run("--validate", dashboard).returncode == 0
     assert run("--validate", "-", data=source).returncode == 0
+    grid = b'root = CellGrid(80, 24, [[1, 1, "1;33;48;5;237", "Name"]], [1, 5])'
+    assert run("--validate", data=grid).returncode == 0
+    assert run("--validate", data=b'root = CellGrid(0, 24, [])').returncode == 1
+    assert run("--validate", data=b'root = CellGrid(80, 24, [[1, 1, "oops", "x"]])').returncode == 1
     assert run("--validate", data=b"root = \n").returncode == 1
     assert run("--validate", data=b"x" * (1024 * 1024 + 1)).returncode == 1
     output = run(dashboard)

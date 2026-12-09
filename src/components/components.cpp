@@ -3,6 +3,7 @@
 #include "kittyui/parser.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <initializer_list>
 #include <string_view>
 
@@ -64,6 +65,7 @@ void append(Component& target, const Value& value) {
     if (value.type == Type::Array) {
         for (const auto& item : value.items) append(target, item);
     } else if (value.type == Type::Call) {
+        if (value.text == "CellGrid") throw ParseError(value.line, "CellGrid must be the root");
         target.children.push_back(component(value));
     } else if (value.type == Type::String || value.type == Type::Number || value.type == Type::Boolean) {
         target.children.push_back(text(toText(value)));
@@ -202,12 +204,47 @@ Component treemap(const Value& value) {
     return node;
 }
 
+int gridNumber(const Value& value, int maximum) {
+    if (value.type != Type::Number || value.number < 1 || value.number > maximum ||
+        std::floor(value.number) != value.number)
+        throw ParseError(value.line, "invalid CellGrid coordinate or size");
+    return static_cast<int>(value.number);
+}
+
+GridPosition gridPosition(const Value& array, const GridPatch& grid, std::size_t count) {
+    if (array.type != Type::Array || array.items.size() != count)
+        throw ParseError(array.line, "invalid CellGrid run or caret");
+    return {gridNumber(array.items[0], grid.rows), gridNumber(array.items[1], grid.columns)};
+}
+
+Component cellGrid(const Value& value) {
+    arity(value, 4);
+    Component node;
+    node.kind = Kind::CellGrid;
+    node.grid = std::make_shared<GridPatch>();
+    auto& grid = *node.grid;
+    grid.columns = gridNumber(arg(value, 0), 1024);
+    grid.rows = gridNumber(arg(value, 1), 512);
+    const auto& runs = arg(value, 2);
+    if (runs.type != Type::Array) throw ParseError(value.line, "CellGrid requires an array of runs");
+    for (const auto& run : runs.items) {
+        const auto position = gridPosition(run, grid, 4);
+        const auto style = stringArg(run, 2, "style", true);
+        if (style.find_first_not_of("0123456789;") != style.npos)
+            throw ParseError(run.line, "invalid CellGrid style");
+        grid.runs.push_back({position, style, stringArg(run, 3, "text", true)});
+    }
+    if (present(arg(value, 3))) grid.caret = gridPosition(arg(value, 3), grid, 2);
+    return node;
+}
+
 Component component(const Value& value) {
     if (value.text == "Card" || value.text == "Stack" || value.text == "Row" || value.text == "Column")
         return container(value);
     if (value.text == "BarChart") return chart(value, Kind::BarChart);
     if (value.text == "LineChart") return chart(value, Kind::LineChart);
     if (value.text == "Treemap") return treemap(value);
+    if (value.text == "CellGrid") return cellGrid(value);
     if (value.text == "Calculator") {
         arity(value, 0);
         return calculator();

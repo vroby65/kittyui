@@ -15,6 +15,7 @@
 namespace {
 
 constexpr auto usage = "KittyUI " KITTYUI_VERSION "\n" R"(Usage: kittyui [--backend auto|kitty|ansi] [--validate] [--session-fd FD] [FILE|-]
+       kittyui --grid-stream
        kittyui --help
 
 Read an OpenUI Lang document from FILE or stdin.
@@ -81,6 +82,8 @@ std::string readSource(std::istream& stream) {
 
 int main(int argc, char** argv) {
     try {
+        if (argc == 2 && std::string_view(argv[1]) == "--grid-stream")
+            return kittyui::showGrid(std::cin, std::cout);
         const auto config = options(argc, argv);
         if (config.help) {
             std::cout << usage;

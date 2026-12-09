@@ -10,6 +10,7 @@ add_library(kittyui_core STATIC
     src/components/calculator.cpp
     src/layout/layout.cpp
     src/graphics/graphics.cpp
+    src/components/grid.cpp
     src/backends/kitty.cpp
     src/backends/ansi.cpp
 )

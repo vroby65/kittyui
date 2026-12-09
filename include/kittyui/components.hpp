@@ -1,5 +1,7 @@
 #pragma once
 
+#include "kittyui/grid.hpp"
+
 #include <memory>
 #include <optional>
 #include <string>
@@ -7,7 +9,7 @@
 
 namespace kittyui {
 
-enum class Kind { Group, Card, Text, Divider, BarChart, LineChart, Button, Calculator, Treemap, Tile };
+enum class Kind { Group, Card, Text, Divider, BarChart, LineChart, Button, Calculator, Treemap, Tile, CellGrid };
 enum class Align { Start, Center, End, Stretch };
 enum class Justify { Start, Center, End, Between, Around, Evenly };
 
@@ -39,6 +41,7 @@ struct Component {
     std::optional<unsigned> event;
     double weight = 0;
     std::string caption;
+    std::shared_ptr<GridPatch> grid;
 };
 
 }
