@@ -62,6 +62,21 @@ void print(std::ostream& out, const Component& node, bool color, int indent) {
 }
 
 void printAnsi(std::ostream& out, const Component& tree, bool color) {
+    if (tree.grid) {
+        CellGrid grid;
+        grid.apply(*tree.grid);
+        for (int row = 0; row < grid.rows(); ++row) {
+            std::string line;
+            for (int column = 0; column < grid.columns(); ++column) {
+                const auto& text = grid.at(row, column).text;
+                line += text.empty() ? " " : text;
+            }
+            const auto last = line.find_last_not_of(' ');
+            if (last != line.npos) out << line.substr(0, last + 1);
+            out << '\n';
+        }
+        return;
+    }
     print(out, tree, color, 0);
 }
 

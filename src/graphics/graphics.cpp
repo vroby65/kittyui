@@ -283,10 +283,8 @@ cairo_status_t append(void* target, const unsigned char* bytes, unsigned int len
     }
 }
 
-}
-
-Frame render(const Component& tree, int width, int height, int scroll, bool useLight,
-             std::optional<std::size_t> focusedButton) {
+template<class Draw>
+Image rasterize(int width, int height, Draw drawScene) {
     if (width <= 0 || height <= 0 || width > 4096 || height > 4096)
         throw std::runtime_error("invalid render dimensions");
     const std::unique_ptr<cairo_surface_t, decltype(&cairo_surface_destroy)> surface(
@@ -294,25 +292,115 @@ Frame render(const Component& tree, int width, int height, int scroll, bool useL
     const std::unique_ptr<cairo_t, decltype(&cairo_destroy)> context(cairo_create(surface.get()), cairo_destroy);
     if (cairo_status(context.get()) != CAIRO_STATUS_SUCCESS)
         throw std::runtime_error(cairo_status_to_string(cairo_status(context.get())));
-    const auto& palette = useLight ? light : dark;
-    color(context.get(), palette.background);
-    cairo_paint(context.get());
-
     const std::unique_ptr<PangoLayout, decltype(&g_object_unref)>
         textLayout(pango_cairo_create_layout(context.get()), g_object_unref);
-    const auto boxes = layout(tree, width, height, [&](const Component& node, int available) {
-        configure(textLayout.get(), node, available, Align::Start);
-        int pixels = 0;
-        pango_layout_get_pixel_size(textLayout.get(), nullptr, &pixels);
-        return pixels;
-    });
-    Frame result{{}, boxes.rect.height + 2 * boxes.rect.y, 0, {}};
-    result.scroll = std::clamp(scroll, 0, std::max(0, result.contentHeight - height));
-    const Component* focused = nullptr;
-    collectButtons(boxes, 0, focusedButton, result.buttons, focused);
-    draw(context.get(), textLayout.get(), boxes, palette, -result.scroll, height, focused);
-    const auto status = cairo_surface_write_to_png_stream(surface.get(), append, &result.image.png);
+    drawScene(context.get(), textLayout.get());
+    Image image;
+    const auto status = cairo_surface_write_to_png_stream(surface.get(), append, &image.png);
     if (status != CAIRO_STATUS_SUCCESS) throw std::runtime_error(cairo_status_to_string(status));
+    return image;
+}
+
+void gridColor(cairo_t* context, int rgb) {
+    color(context, {(rgb >> 16 & 255) / 255.0, (rgb >> 8 & 255) / 255.0, (rgb & 255) / 255.0});
+}
+
+void drawCells(cairo_t* context, PangoLayout* layout, const CellGrid& grid, int width, int height) {
+    const double cellWidth = static_cast<double>(width) / grid.columns();
+    const double cellHeight = static_cast<double>(height) / grid.rows();
+    const std::unique_ptr<PangoFontDescription, decltype(&pango_font_description_free)>
+        font(pango_font_description_new(), pango_font_description_free);
+    pango_font_description_set_family(font.get(), "Monospace");
+    pango_font_description_set_absolute_size(font.get(), std::min(cellHeight * 0.81, cellWidth * 1.65) * PANGO_SCALE);
+    pango_layout_set_auto_dir(layout, false);
+    pango_context_set_base_dir(pango_layout_get_context(layout), PANGO_DIRECTION_LTR);
+    for (int row = 0; row < grid.rows(); ++row) {
+        const double y = row * cellHeight;
+        for (int column = 0; column < grid.columns();) {
+            const auto style = grid.at(row, column).style;
+            const auto first = column;
+            std::string text;
+            do {
+                const auto& cell = grid.at(row, column++);
+                text += cell.text.empty() ? " " : cell.text;
+            } while (column < grid.columns() && grid.at(row, column).style == style);
+            const double x = first * cellWidth, runWidth = (column - first) * cellWidth;
+            gridColor(context, style.background);
+            cairo_rectangle(context, std::round(x), std::round(y),
+                            std::round(x + runWidth) - std::round(x),
+                            std::round(y + cellHeight) - std::round(y));
+            cairo_fill(context);
+            if (text.find_first_not_of(' ') == text.npos) continue;
+
+            pango_font_description_set_weight(font.get(), style.attributes & Bold ? PANGO_WEIGHT_BOLD : PANGO_WEIGHT_NORMAL);
+            pango_font_description_set_style(font.get(), style.attributes & Italic ? PANGO_STYLE_ITALIC : PANGO_STYLE_NORMAL);
+            pango_layout_set_font_description(layout, font.get());
+            pango_layout_set_text(layout, text.data(), static_cast<int>(text.size()));
+            int textWidth = 0, textHeight = 0;
+            pango_layout_get_size(layout, &textWidth, &textHeight);
+            if (!textWidth) continue;
+            cairo_save(context);
+            cairo_rectangle(context, x, y, runWidth, cellHeight);
+            cairo_clip(context);
+            cairo_translate(context, x, y + (cellHeight - textHeight / static_cast<double>(PANGO_SCALE)) / 2);
+            cairo_scale(context, runWidth * PANGO_SCALE / textWidth, 1);
+            gridColor(context, style.foreground);
+            if (style.attributes & Dim) {
+                cairo_push_group(context);
+                pango_cairo_show_layout(context, layout);
+                cairo_pop_group_to_source(context);
+                cairo_paint_with_alpha(context, 0.6);
+            } else {
+                pango_cairo_show_layout(context, layout);
+            }
+            cairo_restore(context);
+            gridColor(context, style.foreground);
+            if (style.attributes & Underline) cairo_rectangle(context, x, y + cellHeight - 2, runWidth, 1);
+            if (style.attributes & Strike) cairo_rectangle(context, x, y + cellHeight / 2, runWidth, 1);
+            cairo_fill(context);
+        }
+    }
+    const auto caret = grid.caret();
+    if (caret.row > 0) {
+        gridColor(context, grid.at(caret.row - 1, caret.column - 1).style.foreground);
+        cairo_rectangle(context, (caret.column - 1) * cellWidth, (caret.row - 1) * cellHeight + 1,
+                        std::max(1.0, cellWidth / 6), std::max(1.0, cellHeight - 2));
+        cairo_fill(context);
+    }
+}
+
+}
+
+Image renderGrid(const CellGrid& grid, int width, int height) {
+    return rasterize(width, height, [&](cairo_t* context, PangoLayout* textLayout) {
+        drawCells(context, textLayout, grid, width, height);
+    });
+}
+
+Frame render(const Component& tree, int width, int height, int scroll, bool useLight,
+             std::optional<std::size_t> focusedButton) {
+    if (tree.grid) {
+        CellGrid grid;
+        grid.apply(*tree.grid);
+        return {renderGrid(grid, width, height), height, 0, {}};
+    }
+    Frame result{};
+    result.image = rasterize(width, height, [&](cairo_t* context, PangoLayout* textLayout) {
+        const auto& palette = useLight ? light : dark;
+        color(context, palette.background);
+        cairo_paint(context);
+        const auto boxes = layout(tree, width, height, [&](const Component& node, int available) {
+            configure(textLayout, node, available, Align::Start);
+            int pixels = 0;
+            pango_layout_get_pixel_size(textLayout, nullptr, &pixels);
+            return pixels;
+        });
+        result.contentHeight = boxes.rect.height + 2 * boxes.rect.y;
+        result.scroll = std::clamp(scroll, 0, std::max(0, result.contentHeight - height));
+        const Component* focused = nullptr;
+        collectButtons(boxes, 0, focusedButton, result.buttons, focused);
+        draw(context, textLayout, boxes, palette, -result.scroll, height, focused);
+    });
     return result;
 }
 

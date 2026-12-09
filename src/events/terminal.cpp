@@ -18,6 +18,8 @@
 #include <charconv>
 #include <chrono>
 #include <cstdio>
+#include <istream>
+#include <ostream>
 #include <random>
 #include <stdexcept>
 #include <string_view>
@@ -33,13 +35,16 @@ void interrupt(int signal) { interrupted = signal; }
 
 class Signals {
 public:
-    Signals() {
+    explicit Signals(bool embedded = false) {
         interrupted = 0;
         struct sigaction action{};
         action.sa_handler = interrupt;
         sigemptyset(&action.sa_mask);
-        for (; installed_ < watched.size(); ++installed_) {
-            if (sigaction(watched[installed_], &action, &previous_[installed_]) != 0) {
+        const auto count = watched.size() - (embedded ? 1 : 0); // Keep normal job control in grid mode.
+        for (; installed_ < count; ++installed_) {
+            const auto signal = watched[installed_];
+            action.sa_handler = embedded && (signal == SIGINT || signal == SIGQUIT) ? SIG_IGN : interrupt;
+            if (sigaction(signal, &action, &previous_[installed_]) != 0) {
                 const int error = errno;
                 restore();
                 throw std::system_error(error, std::generic_category(), "sigaction");
@@ -65,22 +70,26 @@ class Terminal {
 public:
     Terminal() : fd_(open("/dev/tty", O_RDWR | O_CLOEXEC | O_NOCTTY)) {}
     ~Terminal() {
+        try {
+            clearFrame();
+        } catch (...) {
+            // Screen and termios restoration still need to run.
+        }
         if (screen_) {
-            try {
-                if (active_) send(kittyDelete(active_));
-            } catch (...) {
-                // Screen and termios restoration still need to run.
-            }
             if (mouse_) writeAll("\x1b[?1000l\x1b[?1006l");
             writeAll(pasteWasEnabled_ ? "\x1b[?2004h\x1b[?1049l" : "\x1b[?2004l\x1b[?1049l");
         }
-        if (changed_) {
-            while (tcsetattr(fd_, TCSANOW, &original_) == -1 && errno == EINTR) {}
-        }
+        restoreInput();
         if (fd_ >= 0) close(fd_);
     }
 
     bool available() const { return fd_ >= 0 && tcgetpgrp(fd_) == getpgrp(); }
+
+    void restoreInput() noexcept {
+        if (!changed_) return;
+        while (tcsetattr(fd_, TCSANOW, &original_) == -1 && errno == EINTR) {}
+        changed_ = false;
+    }
 
     void inputMode(bool kernelSignals = true) {
         if (!changed_ && tcgetattr(fd_, &original_) != 0)
@@ -150,6 +159,11 @@ public:
         for (const auto& packet : packets) send(packet);
         active_ = id;
         if (previous != 0) send(kittyDelete(previous));
+    }
+
+    void clearFrame() {
+        if (active_ != 0) send(kittyDelete(active_));
+        active_ = 0;
     }
 
 private:
@@ -397,6 +411,56 @@ std::optional<Component> requestPage(int fd, unsigned id) {
     throw std::runtime_error("session did not reply");
 }
 
+}
+
+int showGrid(std::istream& commands, std::ostream& responses) {
+    Terminal terminal;
+    if (!terminal.available() || isatty(STDIN_FILENO))
+        throw std::runtime_error("grid stream requires piped input and a foreground Kitty terminal");
+
+    std::random_device entropy;
+    const auto base = std::uniform_int_distribution<std::uint32_t>(1, 0x7ffffff0)(entropy);
+    auto size = terminal.size();
+    Signals signals(true);
+    terminal.inputMode();
+    const auto response = probe(terminal, base + 2, true, size.ws_xpixel == 0 || size.ws_ypixel == 0);
+    terminal.restoreInput();
+    if (interrupted) return 128 + interrupted;
+    if (!response.kitty) throw std::runtime_error("grid stream requires a Kitty-compatible terminal");
+    responses << "ready" << std::endl;
+
+    CellGrid grid;
+    bool second = false;
+    std::vector<char> line(maxSourceBytes + 1);
+    while (!interrupted && commands.getline(line.data(), line.size())) {
+        const auto count = static_cast<std::size_t>(commands.gcount()) - (commands.eof() ? 0 : 1);
+        const std::string_view input(line.data(), count);
+        if (input == "quit") break;
+        if (input == "reset") {
+            grid = {};
+            continue;
+        } else if (input == "hide") {
+            terminal.clearFrame();
+            grid = {};
+        } else if (input == "paint") {
+            if (grid.columns() == 0) throw std::runtime_error("grid stream has no CellGrid to paint");
+            const auto current = terminal.size();
+            const auto view = dimensions(current, current.ws_col == size.ws_col && current.ws_row == size.ws_row ?
+                                                  response.pixels : Pixels{});
+            auto image = renderGrid(grid, view.width, view.height);
+            terminal.frame(image.png, base + (second ? 1 : 0), view.columns, view.rows);
+            second = !second;
+        } else {
+            auto document = parse(input);
+            if (!document.root.grid) throw std::runtime_error("grid stream expects a CellGrid document");
+            grid.apply(*document.root.grid);
+            continue;
+        }
+        responses << "ok" << std::endl;
+    }
+    if (interrupted) return 128 + interrupted;
+    if (commands.fail() && !commands.eof()) throw std::runtime_error("could not read grid stream");
+    return 0;
 }
 
 std::optional<int> showKitty(Component& tree, Backend backend, int sessionFd) {

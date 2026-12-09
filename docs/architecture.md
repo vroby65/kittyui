@@ -37,6 +37,7 @@ The parser accepts forward references, last-definition-wins statements, initial 
 | `Heading(text)`, `Row(children, gap?)`, `Column(children, gap?)`, `Divider()` | KittyUI extensions. |
 | `Calculator()` | KittyUI keypad with local state and four operations, applied in entry order. |
 | `Treemap([Tile(label, weight, caption?, action?)])` | KittyUI extension for proportional, clickable rectangles. |
+| `CellGrid(columns, rows, [[row, column, style, text], ...], [row, column]?)` | KittyUI root component for text and color at fixed cell coordinates. |
 
 The CPU history example samples successive readings of the aggregate `/proc/stat` counters. Chart scales adapt to the data and include zero. [Linux kernel documentation](https://docs.kernel.org/filesystems/proc.html)
 
@@ -45,6 +46,12 @@ The Python disk explorer scans the starting filesystem and counts allocated byte
 ## Host sessions
 
 `--session-fd FD` uses an inherited stream socket alongside the initial document on stdin. Activating `@Emit(id)` sends a JSON line such as `{"id":42}`. The host replies with a complete UTF-8 OpenUI document on one newline-terminated line, capped at 1 MiB. The document replaces the current frame within the same alternate screen. Terminal input and graphics stay on `/dev/tty`.
+
+## Cell grid stream
+
+`CellGrid` is a root component. Coordinates start at 1. Each run writes text from a cell to the right edge. The style contains numeric SGR parameters with no escape bytes. An empty style uses the default colors. Omit the caret or set it to `null` to hide it.
+
+`--grid-stream` reads one line at a time from stdin and acknowledges commands on stdout. It writes `ready` after probing the terminal. Each OpenUI document applies its runs to the grid. A change in dimensions starts an empty grid. `paint` sends the new frame to `/dev/tty` and replies `ok`. `reset` empties the grid while leaving the current frame visible. `hide` removes the frame, empties the grid and replies `ok`. `quit` or EOF closes the renderer and removes the frame. The caller owns keyboard and mouse input, alternate-screen state and terminal modes after the initial probe.
 
 ## Graphics and terminal behavior
 
