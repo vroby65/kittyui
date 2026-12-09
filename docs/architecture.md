@@ -37,7 +37,7 @@ The parser accepts forward references, last-definition-wins statements, initial 
 | `Heading(text)`, `Row(children, gap?)`, `Column(children, gap?)`, `Divider()` | KittyUI extensions. |
 | `Calculator()` | KittyUI keypad with local state and four operations, applied in entry order. |
 | `Treemap([Tile(label, weight, caption?, action?)])` | KittyUI extension for proportional, clickable rectangles. |
-| `CellGrid(columns, rows, [[row, column, style, text], ...], [row, column]?)` | KittyUI root component for text and color at fixed cell coordinates. |
+| `CellGrid(columns, rows, [[row, column, style, text], ...], [row, column]?, surfaces?)` | KittyUI root component for text and color at fixed cell coordinates. |
 
 The CPU history example samples successive readings of the aggregate `/proc/stat` counters. Chart scales adapt to the data and include zero. [Linux kernel documentation](https://docs.kernel.org/filesystems/proc.html)
 
@@ -50,6 +50,8 @@ The Python disk explorer scans the starting filesystem and counts allocated byte
 ## Cell grid stream
 
 `CellGrid` is a root component. Coordinates start at 1. Each run writes text from a cell to the right edge. The style contains numeric SGR parameters with no escape bytes. An empty style uses the default colors. Omit the caret or set it to `null` to hide it.
+
+`Surface(row, column, height, width, fill, stroke?, radius?)` draws a shape behind the text. Geometry accepts fractional cells. Colors use `#RRGGBB` and the radius is in pixels, with a default of 11. The renderer draws surfaces in array order. An array makes cell backgrounds transparent. In grid streams, an array replaces the previous surfaces. Omit the argument or pass `null` to retain the current array. Changing the grid dimensions resets the surfaces along with the cells.
 
 `--grid-stream` reads one line at a time from stdin and acknowledges commands on stdout. It writes `ready` after probing the terminal. Each OpenUI document applies its runs to the grid. A change in dimensions starts an empty grid. `paint` sends the new frame to `/dev/tty` and replies `ok`. `reset` empties the grid while leaving the current frame visible. `hide` removes the frame, empties the grid and replies `ok`. `quit` or EOF closes the renderer and removes the frame. The caller owns keyboard and mouse input, alternate-screen state and terminal modes after the initial probe.
 

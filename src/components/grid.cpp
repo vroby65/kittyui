@@ -79,7 +79,9 @@ void CellGrid::apply(const GridPatch& patch) {
         columns_ = patch.columns;
         rows_ = patch.rows;
         cells_.assign(columns_ * rows_, {});
+        surfaces_.reset();
     }
+    if (patch.surfaces) surfaces_ = patch.surfaces;
     for (const auto& run : patch.runs) {
         const auto safe = detail::safeText(run.text, detail::TextMode::Grid);
         const auto style = cellStyle(run.style);

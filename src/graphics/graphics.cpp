@@ -66,8 +66,12 @@ constexpr Palette light{
 
 void color(cairo_t* context, Color value) { cairo_set_source_rgb(context, value.r, value.g, value.b); }
 
-void rounded(cairo_t* context, int x, int y, int width, int height) {
-    const double r = std::min({11.0, width / 2.0, height / 2.0});
+void rounded(cairo_t* context, double x, double y, double width, double height, double radius = 11) {
+    const double r = std::min({radius, width / 2.0, height / 2.0});
+    if (r <= 0) {
+        cairo_rectangle(context, x, y, width, height);
+        return;
+    }
     constexpr double quarter = 1.5707963267948966;
     cairo_new_sub_path(context);
     cairo_arc(context, x + width - r, y + r, r, -quarter, 0);
@@ -308,6 +312,23 @@ void gridColor(cairo_t* context, int rgb) {
 void drawCells(cairo_t* context, PangoLayout* layout, const CellGrid& grid, int width, int height) {
     const double cellWidth = static_cast<double>(width) / grid.columns();
     const double cellHeight = static_cast<double>(height) / grid.rows();
+    if (grid.surfaces()) {
+        gridColor(context, GridStyle{}.background);
+        cairo_paint(context);
+        for (const auto& surface : *grid.surfaces()) {
+            rounded(context, (surface.column - 1) * cellWidth, (surface.row - 1) * cellHeight,
+                    surface.width * cellWidth, surface.height * cellHeight, surface.radius);
+            gridColor(context, surface.fill);
+            if (surface.stroke >= 0) {
+                cairo_fill_preserve(context);
+                gridColor(context, surface.stroke);
+                cairo_set_line_width(context, 1);
+                cairo_stroke(context);
+            } else {
+                cairo_fill(context);
+            }
+        }
+    }
     const std::unique_ptr<PangoFontDescription, decltype(&pango_font_description_free)>
         font(pango_font_description_new(), pango_font_description_free);
     pango_font_description_set_family(font.get(), "Monospace");
@@ -325,11 +346,13 @@ void drawCells(cairo_t* context, PangoLayout* layout, const CellGrid& grid, int 
                 text += cell.text.empty() ? " " : cell.text;
             } while (column < grid.columns() && grid.at(row, column).style == style);
             const double x = first * cellWidth, runWidth = (column - first) * cellWidth;
-            gridColor(context, style.background);
-            cairo_rectangle(context, std::round(x), std::round(y),
-                            std::round(x + runWidth) - std::round(x),
-                            std::round(y + cellHeight) - std::round(y));
-            cairo_fill(context);
+            if (!grid.surfaces()) {
+                gridColor(context, style.background);
+                cairo_rectangle(context, std::round(x), std::round(y),
+                                std::round(x + runWidth) - std::round(x),
+                                std::round(y + cellHeight) - std::round(y));
+                cairo_fill(context);
+            }
             if (text.find_first_not_of(' ') == text.npos) continue;
 
             pango_font_description_set_weight(font.get(), style.attributes & Bold ? PANGO_WEIGHT_BOLD : PANGO_WEIGHT_NORMAL);

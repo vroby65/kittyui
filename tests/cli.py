@@ -35,6 +35,9 @@ def check_cli():
     assert run("--validate", data=grid).returncode == 0
     assert run("--validate", data=b'root = CellGrid(0, 24, [])').returncode == 1
     assert run("--validate", data=b'root = CellGrid(80, 24, [[1, 1, "oops", "x"]])').returncode == 1
+    panel = b'root = CellGrid(80, 24, [], null, [Surface(1.25, 2, 20, 77, "#172338", "#456170", 14)])'
+    assert run("--validate", data=panel).returncode == 0
+    assert run("--validate", data=panel.replace(b"#172338", b"bad")).returncode == 1
     assert run("--validate", data=b"root = \n").returncode == 1
     assert run("--validate", data=b"x" * (1024 * 1024 + 1)).returncode == 1
     output = run(dashboard)

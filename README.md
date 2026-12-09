@@ -99,7 +99,7 @@ Use `./build/kittyui` to run the build before installation. The source installer
 
 KittyUI reads a static subset of OpenUI Lang and supports `Stack`, `Card`, `CardHeader`, `TextContent`, `Text`, `Separator`, one-series `BarChart` and `LineChart`, and `Button`. The KittyUI catalog adds `Heading`, `Row`, `Column`, `Divider`, `Calculator` and `Treemap`.
 
-`CellGrid(columns, rows, runs, caret?)` fills the viewport with positioned text and color. Applications such as `fm.kui` send OpenUI documents to `kittyui --grid-stream` to update panes and dialogs. The caller handles keyboard and mouse input. The ANSI backend prints the content of a static grid.
+`CellGrid(columns, rows, runs, caret?, surfaces?)` fills the viewport with positioned text and color. OpenUI `Surface` components add rounded shapes behind the text. Applications such as `fm.kui` send OpenUI documents to `kittyui --grid-stream` to update panes and dialogs. The caller handles keyboard and mouse input. The ANSI backend prints the content of a static grid.
 
 `@Exit()` closes the view. `@Emit(id)` sends a numeric event to the host application when a session socket is configured. The [architecture notes](docs/architecture.md) list supported signatures, terminal behavior and compatibility limits.
 
