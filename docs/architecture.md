@@ -38,7 +38,7 @@ La grammatica rimane quella di OpenUI Lang. Sono supportati i riferimenti anche 
 | Button | `Button(label, action?, variant?, type?, size?)` | `Button(label, action?)` con l'azione locale `@Exit()` |
 | Calculator | Componente personalizzato KittyUI | `Calculator()` con stato locale e tastierino |
 | Treemap | Componente personalizzato KittyUI | `Treemap([Tile(label, weight, caption?, action?)])` |
-| CellGrid | Componente personalizzato KittyUI | `CellGrid(columns, rows, [[row, column, style, text], ...], [row, column]?)` |
+| CellGrid | Componente personalizzato KittyUI | `CellGrid(columns, rows, [[row, column, style, text], ...], [row, column]?, surfaces?)` |
 | Image, Table, PieChart | Componenti ufficiali con questi nomi | Fase successiva |
 | RadioGroup, Select, Slider, Tabs | Componenti ufficiali con questi nomi | Fase successiva |
 | TextInput | `Input` | Fase successiva |
@@ -55,6 +55,8 @@ Con `--session-fd FD`, KittyUI riceve il primo documento da stdin e usa il socke
 ## Griglia a celle
 
 `CellGrid` è un componente radice. Le coordinate partono da 1. Ogni segmento scrive testo a partire da una cella e si ferma al bordo destro. Lo stile è una stringa di parametri SGR numerici senza sequenze di escape, vuota per i colori predefiniti. Con `cursore` assente o `null` la griglia non disegna il cursore. Il renderer usa un font monospaziato e le dimensioni in celle dell'applicazione.
+
+`Surface(riga, colonna, altezza, larghezza, riempimento, bordo?, raggio?)` definisce una forma dietro al testo. Accetta anche frazioni di cella nella geometria, colori `#RRGGBB` e un raggio in pixel. Il bordo è opzionale e il raggio predefinito è 11. Le superfici sono disegnate nell'ordine dell'array. Quando il documento contiene un array di superfici, il testo usa uno sfondo trasparente. Negli aggiornamenti dello stream l'array sostituisce le superfici precedenti. Omettere il campo o passare `null` mantiene l'array già applicato. Un cambio di dimensioni lo reimposta insieme alle celle.
 
 `--grid-stream` legge da stdin una riga alla volta e scrive le conferme su stdout. Dopo la verifica del terminale scrive `ready`. Ogni riga OpenUI applica i segmenti alla griglia. Un cambio di dimensioni inizializza una griglia vuota. `paint` invia il frame a `/dev/tty` e risponde `ok`. `reset` svuota la griglia logica e lascia visibile il frame corrente. `hide` elimina il frame e svuota la griglia, poi risponde `ok`. `quit` o EOF chiudono il renderer e rimuovono il frame. Il chiamante gestisce input, schermo alternativo e modalità del terminale dopo la verifica iniziale.
 

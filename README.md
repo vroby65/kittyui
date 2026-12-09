@@ -131,7 +131,7 @@ La scansione resta sul filesystem di partenza e considera lo spazio effettivamen
 
 `Calculator()` è un componente KittyUI con display e tastierino per le quattro operazioni.
 
-`CellGrid(colonne, righe, segmenti, cursore?)` occupa l'intera vista con testo e colori posizionati a celle. Un programma come `fm.kui` può aggiornare i pannelli e i dialoghi inviando documenti OpenUI a `kittyui --grid-stream`. Il programma chiamante gestisce tastiera e mouse. La vista testuale di un documento statico mostra il contenuto della griglia.
+`CellGrid(colonne, righe, segmenti, cursore?, superfici?)` occupa l'intera vista con testo e colori posizionati a celle. Le superfici OpenUI `Surface` aggiungono forme arrotondate dietro al testo. Un programma come `fm.kui` può aggiornare i pannelli e i dialoghi inviando documenti OpenUI a `kittyui --grid-stream`. Il programma chiamante gestisce tastiera e mouse. La vista testuale di un documento statico mostra il contenuto della griglia.
 
 `Treemap([Tile(...)])` mostra riquadri proporzionali ai pesi. L'azione `@Emit(id)` invia un evento al programma che ospita la vista quando è configurato un socket di sessione.
 

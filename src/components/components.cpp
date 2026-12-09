@@ -3,6 +3,7 @@
 #include "kittyui/parser.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <initializer_list>
 #include <string_view>
@@ -217,8 +218,39 @@ GridPosition gridPosition(const Value& array, const GridPatch& grid, std::size_t
     return {gridNumber(array.items[0], grid.rows), gridNumber(array.items[1], grid.columns)};
 }
 
+double surfaceNumber(const Value& value, double minimum, double maximum) {
+    if (value.type != Type::Number || !std::isfinite(value.number) ||
+        value.number < minimum || value.number > maximum)
+        throw ParseError(value.line, "invalid Surface geometry");
+    return value.number;
+}
+
+int surfaceColor(const Value& surface, std::size_t index, bool required) {
+    if (!required && !present(arg(surface, index))) return -1;
+    const auto value = stringArg(surface, index, "color", true);
+    if (value.size() == 7 && value.front() == '#') {
+        unsigned rgb = 0;
+        const auto limit = value.data() + value.size();
+        const auto [end, error] = std::from_chars(value.data() + 1, limit, rgb, 16);
+        if (error == std::errc{} && end == limit) return static_cast<int>(rgb);
+    }
+    throw ParseError(surface.line, "Surface colors must use #RRGGBB");
+}
+
+GridSurface gridSurface(const Value& value, const GridPatch& grid) {
+    if (value.type != Type::Call || value.text != "Surface")
+        throw ParseError(value.line, "CellGrid surfaces must be Surface components");
+    arity(value, 7);
+    const double row = surfaceNumber(arg(value, 0), 1, grid.rows);
+    const double column = surfaceNumber(arg(value, 1), 1, grid.columns);
+    const double height = surfaceNumber(arg(value, 2), 0.01, grid.rows + 1 - row + 1e-8);
+    const double width = surfaceNumber(arg(value, 3), 0.01, grid.columns + 1 - column + 1e-8);
+    const double radius = present(arg(value, 6)) ? surfaceNumber(arg(value, 6), 0, 40) : 11;
+    return {row, column, height, width, surfaceColor(value, 4, true), surfaceColor(value, 5, false), radius};
+}
+
 Component cellGrid(const Value& value) {
-    arity(value, 4);
+    arity(value, 5);
     Component node;
     node.kind = Kind::CellGrid;
     node.grid = std::make_shared<GridPatch>();
@@ -235,6 +267,11 @@ Component cellGrid(const Value& value) {
         grid.runs.push_back({position, style, stringArg(run, 3, "text", true)});
     }
     if (present(arg(value, 3))) grid.caret = gridPosition(arg(value, 3), grid, 2);
+    if (const auto& surfaces = arg(value, 4); present(surfaces)) {
+        if (surfaces.type != Type::Array) throw ParseError(value.line, "CellGrid requires an array of surfaces");
+        grid.surfaces.emplace();
+        for (const auto& surface : surfaces.items) grid.surfaces->push_back(gridSurface(surface, grid));
+    }
     return node;
 }
 
