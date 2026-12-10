@@ -59,6 +59,8 @@ The Python disk explorer scans the starting filesystem and counts allocated byte
 
 KittyUI probes graphics support and reads cell and pixel dimensions with `TIOCGWINSZ`. If the pixel dimensions are missing, it asks the terminal with CSI 14t and falls back to 9×18 pixels per cell. The raster buffer preserves aspect ratio and is capped at 4096 pixels per side.
 
+In `--grid-stream` mode, KittyUI waits up to eight seconds for the graphics probe so a console renderer has time to start. When `TERM_PROGRAM=bcon`, the stream sends CSI X after each image to update the text cell underneath and trigger a redraw in bcon 1.7.1.
+
 The renderer sends in-memory PNG bytes with `t=d,f=100` in Base64 chunks up to 4096 characters. Two image identifiers allow a replacement frame to appear before the old image is removed. Geometry, scroll, theme and F5 can trigger a redraw.
 
 The graphical view uses the alternate screen and enables SGR mouse reporting for interactive widgets. Hit testing uses the latest layout and scroll offset. Tab and Shift+Tab move focus. Enter or Space activates the focused control. Exit removes the application image and restores screen, mouse and terminal settings. A process killed with SIGKILL or an abruptly lost PTY cannot perform this cleanup.

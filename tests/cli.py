@@ -74,7 +74,7 @@ def check_text_safety():
 
 
 class Session:
-    def __init__(self, args, data=None, geometry=(24, 80, 720, 432), inherit=()):
+    def __init__(self, args, data=None, geometry=(24, 80, 720, 432), inherit=(), env=sandbox):
         read_end, write_end = os.pipe()
         self.pid, self.fd = pty.fork()
         if self.pid == 0:
@@ -86,7 +86,7 @@ class Session:
                 os.close(read_end)
                 for fd in inherit:
                     os.set_inheritable(fd, True)
-                os.execve(program, [program, *args], sandbox)
+                os.execve(program, [program, *args], env)
             finally:
                 os._exit(127)
         os.close(read_end)
@@ -170,6 +170,20 @@ def frames(log):
                 result.append((header, bytes(payload)))
                 header = None
     return result
+
+
+def check_bcon_grid_stream():
+    grid = b'root = CellGrid(80, 24, [[1, 1, "1;33", "Name"]])\npaint\nquit\n'
+    with Session(["--grid-stream"], grid, env=dict(sandbox, TERM_PROGRAM="bcon")) as session:
+        query = re.compile(rb"\x1b_Gi=(\d+),s=1,v=1,a=q,")
+        image_id = query.search(session.until(query.search))[1]
+        time.sleep(0.75)
+        session.send(b"\x1b_Gi=" + image_id + b";OK\x1b\\\x1b[?62;1;4;22c")
+        session.until(lambda output: len(frames(output)) == 1 and b"\x1b\\\x1b[Xok\r\n" in output)
+        _, status = os.waitpid(session.pid, 0)
+        session.waited = True
+        assert os.waitstatus_to_exitcode(status) == 0
+        assert termios.tcgetattr(session.fd) == session.original
 
 
 def check_graphics():
@@ -340,6 +354,7 @@ def check_session_error_cleanup():
 
 check_cli()
 check_text_safety()
+check_bcon_grid_stream()
 check_graphics()
 check_exit_button()
 check_calculator()
