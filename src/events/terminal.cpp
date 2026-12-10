@@ -18,6 +18,7 @@
 #include <charconv>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <istream>
 #include <ostream>
 #include <random>
@@ -216,14 +217,15 @@ Pixels pixelReply(std::string_view response) {
     return {};
 }
 
-Probe probe(Terminal& terminal, std::uint32_t id, bool queryKitty, bool queryPixels) {
+Probe probe(Terminal& terminal, std::uint32_t id, bool queryKitty, bool queryPixels,
+            std::chrono::milliseconds queryTimeout = std::chrono::milliseconds(500)) {
     using namespace std::chrono;
     Probe result;
     terminal.send("\x1b[?2004$p");
     if (queryPixels) terminal.send("\x1b[14t");
     if (queryKitty) terminal.send(kittyQuery(id));
     const auto replyPrefix = "\x1b_Gi=" + std::to_string(id) + ";OK\x1b\\";
-    const auto deadline = steady_clock::now() + milliseconds(queryKitty || queryPixels ? 500 : 100);
+    const auto deadline = steady_clock::now() + (queryKitty || queryPixels ? queryTimeout : milliseconds(100));
     std::string response;
     while (!interrupted && steady_clock::now() < deadline) {
         response += terminal.readInput(25);
@@ -423,12 +425,16 @@ int showGrid(std::istream& commands, std::ostream& responses) {
     auto size = terminal.size();
     Signals signals(true);
     terminal.inputMode();
-    const auto response = probe(terminal, base + 2, true, size.ws_xpixel == 0 || size.ws_ypixel == 0);
+    // A console renderer such as bcon can process the first query after its initial modeset.
+    const auto response = probe(terminal, base + 2, true, size.ws_xpixel == 0 || size.ws_ypixel == 0,
+                                std::chrono::seconds(8));
     terminal.restoreInput();
     if (interrupted) return 128 + interrupted;
     if (!response.kitty) throw std::runtime_error("grid stream requires a Kitty-compatible terminal");
     responses << "ready" << std::endl;
 
+    const auto* terminalProgram = std::getenv("TERM_PROGRAM");
+    const bool bcon = terminalProgram && std::string_view(terminalProgram) == "bcon";
     CellGrid grid;
     bool second = false;
     std::vector<char> line(maxSourceBytes + 1);
@@ -449,6 +455,9 @@ int showGrid(std::istream& commands, std::ostream& responses) {
                                                   response.pixels : Pixels{});
             auto image = renderGrid(grid, view.width, view.height);
             terminal.frame(image.png, base + (second ? 1 : 0), view.columns, view.rows);
+            // bcon 1.7.1 can skip an image-only update. Erasing the cell under
+            // the cursor schedules a redraw without removing the Kitty overlay.
+            if (bcon) terminal.send("\x1b[X");
             second = !second;
         } else {
             auto document = parse(input);

@@ -62,7 +62,9 @@ Con `--session-fd FD`, KittyUI riceve il primo documento da stdin e usa il socke
 
 ## Presentazione e terminale
 
-KittyUI legge il documento da file o stdin e apre `/dev/tty` per tastiera, richieste e immagini. Il rilevamento Kitty usa una richiesta `a=q` seguita da DA. `TIOCGWINSZ` fornisce celle e pixel. Se mancano i pixel, KittyUI interroga il terminale con CSI 14t e infine assume celle da 9×18 pixel. Oltre 4096 pixel per lato, riduce la risoluzione di rendering mantenendo le proporzioni. L'immagine occupa comunque l'intera area in celle.
+KittyUI legge il documento da file o stdin e apre `/dev/tty` per tastiera, richieste e immagini. Il rilevamento Kitty usa una richiesta `a=q` seguita da DA. In modalità `--grid-stream` attende fino a otto secondi per consentire anche l'avvio del renderer della console. `TIOCGWINSZ` fornisce celle e pixel. Se mancano i pixel, KittyUI interroga il terminale con CSI 14t e infine assume celle da 9×18 pixel. Oltre 4096 pixel per lato, riduce la risoluzione di rendering mantenendo le proporzioni. L'immagine occupa comunque l'intera area in celle.
+
+Con `TERM_PROGRAM=bcon` lo stream invia anche CSI X dopo ogni immagine. Questo aggiorna una cella di testo sotto l'immagine e attiva il ridisegno in bcon 1.7.1.
 
 Cairo scrive il PNG in memoria. KittyUI trasferisce i byte direttamente con `t=d,f=100`, in blocchi Base64 da al massimo 4096 caratteri. Il primo blocco include la destinazione e il controllo del cursore. I successivi indicano solo la continuazione. Per aggiornare la vista, KittyUI mostra il nuovo frame con un secondo identificativo e libera il precedente. Ridisegna a seguito di cambiamenti di geometria, scorrimento, tema o F5.
 
